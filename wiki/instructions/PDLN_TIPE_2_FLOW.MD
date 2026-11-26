@@ -279,7 +279,7 @@ Hal-hal di implementasi saat ini yang perlu diperhatikan saat merancang flow bar
 4. Titik yang perlu ikut diubah bila urutan/aktor berubah: `alur.ALUR` & `_DESKRIPSI`
    (timeline), `persyaratan.PERSYARATAN`, view tahap terkait, `RiwayatPengajuan.Aksi`,
    `notifications/services.py`, cakupan `report.queryset_untuk`, serta test
-   `pengajuan/tests_pdln.py` (`AlurTipe2Tests`).
+   `pengajuan/tests/test_pdln.py` (`AlurTipe2Tests`).
 
 ---
 
@@ -491,7 +491,7 @@ Admin PAKLN hanya tampil bagi Admin Biro PAKLN).
 | `pengajuan/report.py` | `queryset_untuk` untuk role `admin_bko`; kolom export "Tgl Masuk BKO", "Tgl SK Tubel". |
 | `pengajuan/alur.py` | Sub-keterangan track BKO di `timeline`; `alasan_dibekukan` juga dipakai unggah BKO. |
 | `notifications/services.py` | Event baru: diteruskan ke BKO; SK Tubel diunggah (ke PAKLN); **pemrosesan ditutup** oleh BKO & **dibuka kembali** oleh BKO/PAKLN (ke Pegawai, Admin Unor, Admin BPSDM, Admin PAKLN, dengan catatan); info pembatalan ke BKO. |
-| `pengajuan/tests_pdln.py` | Test: PAKLN bisa lanjut tanpa SK Tubel; Selesai ditolak saat `menunggu`; saat `ditutup` hanya bisa lewat Lanjutkan tanpa SK Tubel (catatan wajib) atau Hentikan; tutup/buka kembali tanpa catatan ditolak; catatan tutup terlihat Pegawai; catatan Lanjutkan tanpa SK Tubel hanya terlihat Admin PAKLN; buka kembali bisa oleh BKO dan PAKLN, ditolak untuk role lain dan setelah `selesai`/`dibatalkan`; BKO tidak bisa mengakses T2L; pengembalian tidak menghapus SK Tubel; BKO bisa unggah saat pengajuan dikembalikan. |
+| `pengajuan/tests/test_pdln.py` | Test: PAKLN bisa lanjut tanpa SK Tubel; Selesai ditolak saat `menunggu`; saat `ditutup` hanya bisa lewat Lanjutkan tanpa SK Tubel (catatan wajib) atau Hentikan; tutup/buka kembali tanpa catatan ditolak; catatan tutup terlihat Pegawai; catatan Lanjutkan tanpa SK Tubel hanya terlihat Admin PAKLN; buka kembali bisa oleh BKO dan PAKLN, ditolak untuk role lain dan setelah `selesai`/`dibatalkan`; BKO tidak bisa mengakses T2L; pengembalian tidak menghapus SK Tubel; BKO bisa unggah saat pengajuan dikembalikan. |
 
 ### 8.9 Keputusan & pertanyaan terbuka v2
 
@@ -636,11 +636,11 @@ Notifikasi ke peran admin otomatis juga diemailkan. Notifikasi dikirim setelah t
 
 ### 9.10 Pengujian
 
-Berkas: `tests_surat_tugas.py` (state machine), `tests_surat_tugas_alur.py` (registri & Izin Prinsip), `tests_surat_tugas_unor.py`
-(halaman Unor), `tests_surat_tugas_pakln.py` (sisi Biro PAKLN), `tests_surat_tugas_notif.py` (notifikasi/email),
-`tests_surat_tugas_tampilan.py` (timeline/riwayat/dasbor), dan
-**`tests_surat_tugas_penerimaan.py`** (perjalanan lengkap T2P/T2L + pengajuan lama). Peta kriteria penerimaan → tes ada pada
-`PETA_KRITERIA` di berkas terakhir. Helper tes lama (`tests_pdln.py`: `surat_tugas_dikirim`) menyesuaikan `pakln_selesai`.
+Berkas: `test_surat_tugas.py` (state machine), `test_surat_tugas_alur.py` (registri & Izin Prinsip), `test_surat_tugas_unor.py`
+(halaman Unor), `test_surat_tugas_pakln.py` (sisi Biro PAKLN), `test_surat_tugas_notif.py` (notifikasi/email),
+`test_surat_tugas_tampilan.py` (timeline/riwayat/dasbor), dan
+**`test_surat_tugas_penerimaan.py`** (perjalanan lengkap T2P/T2L + pengajuan lama). Peta kriteria penerimaan → tes ada pada
+`PETA_KRITERIA` di berkas terakhir. Helper tes lama (`test_pdln.py`: `surat_tugas_dikirim`) menyesuaikan `pakln_selesai`.
 
 ### 9.11 Keputusan
 

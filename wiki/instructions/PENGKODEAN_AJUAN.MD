@@ -5,7 +5,7 @@ Aturan pembuatan kode pengajuan (`Pengajuan.kode`) untuk perjalanan
 pengajuan pertama kali disimpan; pengguna tidak mengisinya.
 
 > **Status:** sudah diimplementasikan — Non-Dinas (`PLN…`), PDLN (`PDLN…`), dan
-> rotasi nomor urut tahunan. Test: `pengajuan/tests_kode.py`.
+> rotasi nomor urut tahunan. Test: `pengajuan/tests/test_kode.py`.
 
 ## Format
 
@@ -115,5 +115,5 @@ Perubahan yang diterapkan untuk format PDLN dan rotasi tahunan:
 |:-:|---|---|
 | 1 | `pengajuan/models.py` | Tambah peta `KODE_TIPE = {"T1": "1", "T2P": "2A", "T2L": "2B", "T3": "3"}`. `_generate_kode()`: kepala kode `PDLN{unor}-{KODE_TIPE[tipe_pdln]}-` bila `is_pdln` dan `tipe_pdln` terisi, selain itu `PLN{unor}-`; nomor tertinggi dicari dengan `kode__regex` `^{kepala}[0-9]{4}{yy}-[0-9]+$` (rotasi tahunan, menggantikan `kode__startswith` prefix harian); hasil `{kepala}{ddmmyy}-{nourut:03d}`. `kode` `max_length` 20 → 25. |
 | 2 | `pengajuan/migrations/0023_pengajuan_kode_max_length_25.py` | Migrasi `AlterField` untuk `Pengajuan.kode` (`max_length=25`). Tanpa migrasi data — kode lama tidak diubah. |
-| 3 | `pengajuan/tests_pdln.py`, `pengajuan/tests_kode.py` | Perbarui `test_kode_dan_detail_pdln` (sebelumnya mengharapkan format lama `PDLN-<tahun>-T1-`) dan tambah test: format tiap tipe, padding `001`, nomor **berlanjut** saat berganti hari, kembali `001` saat berganti tahun, urutan terpisah per jenis/tipe/Unor, Non-Dinas tetap `PLN…`. |
+| 3 | `pengajuan/tests/test_pdln.py`, `pengajuan/tests/test_kode.py` | Perbarui `test_kode_dan_detail_pdln` (sebelumnya mengharapkan format lama `PDLN-<tahun>-T1-`) dan tambah test: format tiap tipe, padding `001`, nomor **berlanjut** saat berganti hari, kembali `001` saat berganti tahun, urutan terpisah per jenis/tipe/Unor, Non-Dinas tetap `PLN…`. |
 | 4 | `wiki/instructions/BISNIS_PROSES_PDLN.MD` | Perbarui kolom "Prefiks kode pengajuan" di §2 dan catatan panjang kode di §8.2 agar merujuk dokumen ini. |

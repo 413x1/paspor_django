@@ -199,8 +199,10 @@ dok.save()                        # → PUT object ke bucket
 # Simpan hasil generate (bytes)
 log.file.save(filename, ContentFile(pdf_bytes), save=False)
 
-# Tampilkan link / pratinjau
-{{ dok.file.url }}                # → presigned URL 1 jam
+# Tampilkan link / pratinjau — {% load dokumen %} (paspor/templatetags/dokumen.py)
+{{ dok.file|url_pratinjau }}      # → presigned URL 1 jam, inline (untuk iframe pratinjau)
+{{ dok.file|url_unduh }}          # → presigned URL 1 jam, attachment (tombol unduh)
+{{ t.file|url_unduh:t.nama }}     # → nama berkas unduhan kustom (ekstensi ditambahkan)
 
 # Unduh lewat Django (mis. download_iln)
 FileResponse(dok.file.open("rb"), as_attachment=True, filename=...)
@@ -209,10 +211,16 @@ FileResponse(dok.file.open("rb"), as_attachment=True, filename=...)
 dok.file.delete(save=False)       # → DELETE object
 ```
 
-Pratinjau di modal (`templates/base.html`, `data-doc-preview`) memuat
-presigned URL langsung di `<iframe>`. Garage mengirim `Content-Type` yang
-ditebak django-storages dari ekstensi berkas saat unggah, sehingga PDF
-tampil inline.
+Jangan memakai `{{ dok.file.url }}` langsung untuk dokumen pengguna. Kedua filter
+(`paspor/unduhan.py`) menambahkan parameter presigned URL `ResponseContentType`
+(whitelist ekstensi: pdf, docx, xlsx, csv; selain itu `application/octet-stream`) dan
+`ResponseContentDisposition` dengan nama berkas yang disanitasi. Dengan begitu berkas
+tidak pernah ditafsirkan browser sebagai HTML/SVG meski metadata objek salah.
+
+Pratinjau di modal (`templates/base.html`) memuat URL `data-doc-preview` (inline) di
+`<iframe>`. Tombol **Unduh** di modal memakai URL `data-doc-unduh` (attachment).
+Dokumen pengguna **tidak** dibuka di tab baru (`target="_blank"`). Lihat
+[UPLOAD_PDF_BUGFIX_PLAN.MD](UPLOAD_PDF_BUGFIX_PLAN.MD).
 
 ### 5.2 App `fileupload` (demo publik `/upload/`)
 
@@ -220,8 +228,8 @@ tampil inline.
 
 | View | Aksi |
 |---|---|
-| `upload_view` | Validasi PDF ≤ 10 MB, simpan ke `public/<uuid>.pdf` via `default_storage.save()`, catat di `UploadedFile` (`object_name` = key). |
-| `view_file` | Cek `exists()`, lalu redirect 302 ke presigned URL dengan `ResponseContentDisposition: inline; filename="<nama asli>"` agar nama berkas asli tetap terlihat. |
+| `upload_view` | Validasi PDF ≤ 2 MB (`paspor.validators.validate_pdf`, termasuk tolak konten aktif), simpan ke `public/<uuid>.pdf` via `default_storage.save()`, catat di `UploadedFile` (`object_name` = key). |
+| `view_file` | Cek `exists()`, lalu redirect 302 ke presigned URL: default `inline` (pratinjau), `?unduh=1` → `attachment`. Nama asli disanitasi lewat `paspor.unduhan.content_disposition`, Content-Type dari whitelist ekstensi. |
 | `delete_view` | `default_storage.delete(key)` lalu hapus baris `UploadedFile`. |
 
 Modul `fileupload/minio_client.py` sudah dihapus.
@@ -295,3 +303,9 @@ Output yang diharapkan: key, `True`, dan presigned URL
 - Gunakan key Garage khusus aplikasi (bukan key admin) dengan izin hanya
   ke bucket ini, dan key/bucket terpisah untuk produksi.
 - Jangan commit `.env` — hanya `.env.example` yang masuk git.
+- **`S3_ENDPOINT` harus berada di origin (domain/subdomain) yang berbeda dari
+  aplikasi.** Pratinjau PDF inline mengandalkan pemisahan origin ini: konten di
+  berkas tidak bisa membaca cookie/sesi aplikasi. Jangan me-reverse-proxy Garage di
+  bawah path domain aplikasi yang sama (mis. `https://paspor.pu.go.id/s3/`).
+- PDF yang diunggah ditolak bila memuat konten aktif atau terenkripsi
+  (`paspor/pdf_aman.py`). Audit berkas lama: `python manage.py audit_pdf_aktif`.

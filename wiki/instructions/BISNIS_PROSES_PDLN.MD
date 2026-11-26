@@ -868,7 +868,7 @@ menganggap PDLN belum tuntas sampai laporannya disetujui, sehingga tanpa
 fitur ini pegawai yang PDLN-nya selesai tidak akan bisa mengajukan
 perjalanan baru.
 
-Setiap fase menambah test di `pengajuan/tests.py` (pola `_AlurMixin`):
+Setiap fase menambah test di `pengajuan/tests/test_riwayat.py` (pola `_AlurMixin`):
 alur penuh per tipe, pengembalian per jalur, kelengkapan dokumen per
 registri (termasuk visa wajib/opsional per negara), scoping per role,
 visibilitas catatan, aturan satu pengajuan aktif (Non-Dinas tuntas
@@ -1115,5 +1115,5 @@ Selain itu, cuti pegawai hanya dipotong untuk Non-Dinas.
 | `paspor/integrasi/pintar.py` | Antarmuka Platform BPSDM + stub |
 | `templates/partials/_dokumen_tahap.html`, `_direktori_dokumen.html`, `_ringkasan_pengajuan.html`, `_pembatalan.html`, `_ringkasan_dasbor.html`, `_filter_report.html` | Komponen bersama |
 | `templates/bpsdm/`, `templates/bersama/`, `templates/report/`, `templates/akun/profil.html`, `templates/pegawai/{formulir_pdln,pelaporan,pembatalan}.html` | Halaman baru |
-| `pengajuan/tests_pdln.py` | Test alur T1/T2P, visa, pelaporan, satu pengajuan aktif, pembatalan, cakupan role, report |
+| `pengajuan/tests/test_pdln.py` | Test alur T1/T2P, visa, pelaporan, satu pengajuan aktif, pembatalan, cakupan role, report |
 

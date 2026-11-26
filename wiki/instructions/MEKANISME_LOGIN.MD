@@ -123,7 +123,7 @@ Metode login yang dimiliki sebuah akun ditampilkan sebagai `User.metode_login_di
 | `accounts/signals.py` | `user_login_failed` → `catat_gagal()`; `user_logged_in` → `reset_gagal()` |
 | `accounts/middleware.py` | `PembatasLoginMiddleware`: menolak POST login dari pihak yang diblokir |
 | `accounts/views.py` | Menampilkan pesan blokir pada percobaan yang memicunya |
-| `accounts/tests_pembatas_login.py` | Test perilaku pembatas |
+| `accounts/tests/test_pembatas_login.py` | Test perilaku pembatas |
 
 ### 6.1 Dua lapis penghitung
 
@@ -171,7 +171,7 @@ Metode login yang dimiliki sebuah akun ditampilkan sebagai `User.metode_login_di
   - **Produksi WAJIB Redis.** LocMem bersifat per proses, sehingga dengan 3 worker Gunicorn batasnya menjadi sekitar 3x lipat.
 - Kunci blokir: `login-blokir:<grup>:<sha256(nilai)>`, dengan TTL = durasi blokir.
 - **Fail open:** bila Redis tidak dapat dihubungi, pembatas tidak aktif sementara. Login tetap berjalan dan error dicatat di log teknis (`accounts.pembatas_login`). Tujuannya agar gangguan Redis tidak mengunci seluruh pengguna.
-- `reset_gagal()` membentuk kunci cache dengan fungsi internal django-ratelimit (`_make_cache_key`, `_get_window`). Versi paket dipin di `requirements.txt`. **Bila django-ratelimit di-upgrade, jalankan ulang `accounts.tests_pembatas_login`.**
+- `reset_gagal()` membentuk kunci cache dengan fungsi internal django-ratelimit (`_make_cache_key`, `_get_window`). Versi paket dipin di `requirements.txt`. **Bila django-ratelimit di-upgrade, jalankan ulang `accounts.tests.test_pembatas_login`.**
 
 ### 6.5 IP klien & reverse proxy
 
@@ -231,9 +231,9 @@ Untuk pengembangan dengan LocMem, peringatan *system check* django-ratelimit (`E
 ## 9. Pengujian
 
 ```bash
-python manage.py test accounts.tests_pembatas_login   # pembatas login
-python manage.py test accounts.tests_sso              # alur SSO
-python manage.py test accounts.tests_peran            # role ganda & peran aktif
+python manage.py test accounts.tests.test_pembatas_login   # pembatas login
+python manage.py test accounts.tests.test_sso              # alur SSO
+python manage.py test accounts.tests.test_peran            # role ganda & peran aktif
 ```
 
 Test pembatas login memakai cache LocMem tersendiri (`override_settings(CACHES=...)`) dan membersihkannya di setiap test, sehingga tidak bergantung pada Redis.

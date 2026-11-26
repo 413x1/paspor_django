@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load dokumen %}
 {% load pengajuan_extras %}
 {% block title %}Unggah Dokumen Administrasi Unor{% endblock %}
 {% block wrap_extra_class %} narrow{% endblock %}
@@ -22,7 +23,7 @@
         {% if t.keterangan %}<p>{{ t.keterangan }}</p>{% endif %}
       </div>
       <div class="actions">
-        <a href="{{ t.file.url }}" target="_blank" rel="noopener" class="button is-small">⬇ Unduh</a>
+        <a href="{{ t.file|url_unduh:t.nama }}" class="button is-small">⬇ Unduh</a>
       </div>
     </div>
   {% endfor %}
@@ -49,7 +50,7 @@
     </div>
     <div class="actions">
       {% if pendukung.file %}
-        <button type="button" class="button is-small" data-doc-preview="{{ pendukung.file.url }}" data-doc-title="Dokumen Pendukung">{% include "partials/_ikon_mata.html" %}Pratinjau</button>
+        <button type="button" class="button is-small" data-doc-preview="{{ pendukung.file|url_pratinjau }}" data-doc-unduh="{{ pendukung.file|url_unduh }}" data-doc-title="Dokumen Pendukung">{% include "partials/_ikon_mata.html" %}Pratinjau</button>
         <form method="post" style="margin:0;" data-confirm="Hapus berkas dokumen pendukung ini?" data-confirm-type="danger" data-confirm-title="Hapus" data-confirm-ok="Hapus">
           {% csrf_token %}
           <button type="submit" name="pendukung_hapus" class="button is-small is-danger">🗑 Hapus</button>

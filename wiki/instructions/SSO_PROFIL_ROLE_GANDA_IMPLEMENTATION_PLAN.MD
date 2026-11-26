@@ -214,7 +214,7 @@ Kode baru di `ActivityLog.Aktivitas`:
 
 ### 3.9 Test
 
-File baru `accounts/tests_kontak.py`:
+File baru `accounts/tests/test_kontak.py`:
 
 - `normalisasi_no_hp` diuji dengan input `0812-3456-7890`, `+62 812 3456 7890`,
   `6281234567890`, `812345` (ditolak), `0812abc` (ditolak), dan 16 digit (ditolak).
@@ -306,7 +306,7 @@ AKSI_AKUN = {
 
 ### 4.5 Test
 
-File baru `accounts/tests_profil.py`:
+File baru `accounts/tests/test_profil.py`:
 
 **Whitelist:**
 
@@ -505,7 +505,7 @@ Ganti `user.unit_organisasi_id` menjadi `user.unit_admin_id()` pada:
 
 ### 5.8 Test
 
-File baru `accounts/tests_peran.py`. Fixture: user `ganda` dengan peran Pegawai (+
+File baru `accounts/tests/test_peran.py`. Fixture: user `ganda` dengan peran Pegawai (+
 `PegawaiProfile` unit A) dan Admin Unor (unit B).
 
 **Peran aktif & middleware:**
@@ -633,7 +633,7 @@ NAS.
 
 ### 6.6 Test
 
-File baru `accounts/tests_ehrm.py` (stub + `unittest.mock.patch` untuk HTTP):
+File baru `accounts/tests/test_ehrm.py` (stub + `unittest.mock.patch` untuk HTTP):
 
 - `buat_user_dari_ehrm` membuat User, profil, dan `PeranUser(pegawai)`, dengan
   password *unusable*.
@@ -693,7 +693,7 @@ AUTHENTICATION_BACKENDS = ["django.contrib.auth.backends.ModelBackend", "account
 
 ### 7.3 Test alur inti
 
-File baru `accounts/tests_sso.py`, memakai stub, tanpa jaringan:
+File baru `accounts/tests/test_sso.py`, memakai stub, tanpa jaringan:
 
 - NIP baru membuat user + login, dengan peran aktif `pegawai`.
 - NIP milik user lama (seed) menautkan akun yang sama (jumlah `User` tidak bertambah),

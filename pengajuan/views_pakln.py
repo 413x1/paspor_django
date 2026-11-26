@@ -21,6 +21,7 @@ from accounts.forms import EditUserForm, KelolaPeranForm, PraDaftarForm, TambahP
 from accounts.models import URUTAN_PERAN, PeranUser, User
 from paspor.integrasi import ehrm
 from logs.models import ActivityLog
+from paspor.unduhan import url_unduh
 from paspor.validators import periksa_pdf
 from logs.utils import catat_riwayat, log_aktivitas, record_activity
 from notifications import services as notif
@@ -427,7 +428,7 @@ def histori_generate_data(request):
     data = []
     for idx, log in enumerate(page):
         aksi_html = format_html(
-            '<a href="{}" download class="button is-small">⬇ Unduh</a>', log.file.url,
+            '<a href="{}" class="button is-small">⬇ Unduh</a>', url_unduh(log.file),
         ) if log.file else mark_safe('<span class="cell-muted">Berkas tidak tersedia</span>')
 
         data.append([
@@ -975,12 +976,12 @@ def templates_data(request):
 
         aksi_html = format_html(
             '<div class="table-actions">'
-            '<a href="{}" target="_blank" rel="noopener" class="button is-small">⬇ Unduh</a>'
+            '<a href="{}" class="button is-small">⬇ Unduh</a>'
             '<a href="{}" class="button is-small">✎ Edit</a>'
             '<button type="button" class="button is-small" data-template-toggle="{}">{}</button>'
             '<button type="button" class="button is-small is-danger" data-template-hapus="{}">🗑 Hapus</button>'
             '</div>',
-            t.file.url,
+            url_unduh(t.file, t.nama),
             reverse("pakln:edit_template", args=[t.pk]),
             reverse("pakln:toggle_template", args=[t.pk]),
             toggle_label,

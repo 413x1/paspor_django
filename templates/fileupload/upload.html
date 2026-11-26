@@ -37,8 +37,8 @@
         <p>{{ f.size|filesizeformat }} · {{ f.uploaded_at|date:"d M Y H:i" }}</p>
       </div>
       <div class="actions">
-        <button type="button" class="button is-small" data-doc-preview="{% url 'fileupload:view' f.pk %}" data-doc-title="{{ f.original_filename }}">{% include "partials/_ikon_mata.html" %}Pratinjau</button>
-        <a class="button is-small" href="{% url 'fileupload:view' f.pk %}" target="_blank" rel="noopener">⬇ Buka</a>
+        <button type="button" class="button is-small" data-doc-preview="{% url 'fileupload:view' f.pk %}" data-doc-unduh="{% url 'fileupload:view' f.pk %}?unduh=1" data-doc-title="{{ f.original_filename }}">{% include "partials/_ikon_mata.html" %}Pratinjau</button>
+        <a class="button is-small" href="{% url 'fileupload:view' f.pk %}?unduh=1">⬇ Unduh</a>
         <form method="post" action="{% url 'fileupload:delete' f.pk %}" style="margin:0;" data-confirm="Hapus berkas ini?" data-confirm-type="danger" data-confirm-title="Hapus" data-confirm-ok="Hapus">
           {% csrf_token %}
           <button type="submit" class="button is-small is-danger">🗑 Hapus</button>

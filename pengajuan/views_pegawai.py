@@ -18,7 +18,7 @@ from accounts.forms import (
 )
 from accounts.models import URUTAN_PERAN, DokumenKepegawaian, PasporPegawai, User
 from logs.models import ActivityLog
-from paspor.validators import KODE_BUKAN_PDF, periksa_pdf, tandai_ditolak
+from paspor.validators import KODE_DITOLAK, periksa_pdf, tandai_ditolak
 from logs.utils import catat_riwayat, record_activity
 from notifications import services as notif
 from notifications.services import notify_resubmit_unor, notify_submit_unor
@@ -549,7 +549,7 @@ def laporan_form(request, kode):
             if hasil:
                 return hasil
         else:
-            if any(e.code == KODE_BUKAN_PDF for e in form.errors.as_data().get("dokumen_laporan", [])):
+            if any(e.code in KODE_DITOLAK for e in form.errors.as_data().get("dokumen_laporan", [])):
                 tandai_ditolak(request)  # response menjadi 400 (UnggahDitolakMiddleware)
             messages.error(request, "Periksa kembali isian formulir.")
     else:

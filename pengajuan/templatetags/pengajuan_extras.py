@@ -34,18 +34,6 @@ def initials(value):
 
 
 @register.filter
-def file_url(document):
-    """Mengembalikan URL file dari sebuah objek dokumen, atau None jika
-    dokumen belum ada."""
-    if not document or not getattr(document, "file", None):
-        return None
-    try:
-        return document.file.url
-    except ValueError:
-        return None
-
-
-@register.filter
 def rupiah(value):
     """100000000 -> 'Rp 100.000.000'; kosong -> '—'."""
     if value is None or value == "":
