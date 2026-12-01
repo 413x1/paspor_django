@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load dokumen %}
 {% load pengajuan_extras %}
 {% block title %}Unggah Dokumen Administrasi Biro PAKLN{% endblock %}
 {% block wrap_extra_class %} narrow{% endblock %}
@@ -25,8 +26,8 @@
             Generate ND<span class="navbar-manage-caret"></span>
           </button>
           <div class="table-head-menu" data-dropdown-panel>
-            <a href="{% url 'pakln:generate_nd_kabag' %}?pengajuan={{ pengajuan.kode }}" class="navbar-item" target="_blank" rel="noopener">ND Kabag</a>
-            <a href="{% url 'pakln:generate_nd_karo' %}?pengajuan={{ pengajuan.kode }}" class="navbar-item" target="_blank" rel="noopener">ND Karo</a>
+            <a href="{% url 'pakln:generate_nd_kabag' %}?pengajuan={{ pengajuan.kode }}" class="navbar-item">ND Kabag</a>
+            <a href="{% url 'pakln:generate_nd_karo' %}?pengajuan={{ pengajuan.kode }}" class="navbar-item">ND Karo</a>
           </div>
         </div>
       </div>
@@ -54,7 +55,7 @@
     </div>
     <div class="actions">
       {% if surat_tugas_berkas %}
-        <button type="button" class="button is-small" data-doc-preview="{{ surat_tugas_berkas.file.url }}" data-doc-title="Surat Tugas Pimpinan Unor">{% include "partials/_ikon_mata.html" %}Pratinjau</button>
+        <button type="button" class="button is-small" data-doc-preview="{{ surat_tugas_berkas.file|url_pratinjau }}" data-doc-unduh="{{ surat_tugas_berkas.file|url_unduh }}" data-doc-title="Surat Tugas Pimpinan Unor">{% include "partials/_ikon_mata.html" %}Pratinjau</button>
       {% endif %}
     </div>
   </div>
@@ -87,7 +88,7 @@
     </div>
     <div class="actions">
       {% if sk_tubel %}
-        <button type="button" class="button is-small" data-doc-preview="{{ sk_tubel.file.url }}" data-doc-title="SK Tugas Belajar">{% include "partials/_ikon_mata.html" %}Pratinjau</button>
+        <button type="button" class="button is-small" data-doc-preview="{{ sk_tubel.file|url_pratinjau }}" data-doc-unduh="{{ sk_tubel.file|url_unduh }}" data-doc-title="SK Tugas Belajar">{% include "partials/_ikon_mata.html" %}Pratinjau</button>
       {% endif %}
     </div>
   </div>
@@ -112,7 +113,7 @@
     </div>
     <div class="actions">
       {% if pendukung.file %}
-        <button type="button" class="button is-small" data-doc-preview="{{ pendukung.file.url }}" data-doc-title="Dokumen Lainnya">{% include "partials/_ikon_mata.html" %}Pratinjau</button>
+        <button type="button" class="button is-small" data-doc-preview="{{ pendukung.file|url_pratinjau }}" data-doc-unduh="{{ pendukung.file|url_unduh }}" data-doc-title="Dokumen Lainnya">{% include "partials/_ikon_mata.html" %}Pratinjau</button>
       {% endif %}
       {% if dapat_diubah %}
         {% if pendukung.file %}

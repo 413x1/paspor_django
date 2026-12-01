@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load dokumen %}
 {% load static %}
 {% block title %}Pelaporan PDLN{% endblock %}
 {% block wrap_extra_class %} medium panah-select{% endblock %}
@@ -133,7 +134,7 @@
       {% for e in form.dokumen_laporan.errors %}<p class="help is-danger">{{ e }}</p>{% endfor %}
       {% if laporan.file %}
         <p class="helptext">
-          <button type="button" class="button is-small" data-doc-preview="{{ laporan.file.url }}" data-doc-title="Laporan {{ pengajuan.kode }}">{% include "partials/_ikon_mata.html" %}Lihat dokumen tersimpan</button>
+          <button type="button" class="button is-small" data-doc-preview="{{ laporan.file|url_pratinjau }}" data-doc-unduh="{{ laporan.file|url_unduh }}" data-doc-title="Laporan {{ pengajuan.kode }}">{% include "partials/_ikon_mata.html" %}Lihat dokumen tersimpan</button>
           {% if dapat_diubah %}Memilih berkas baru akan menggantikan dokumen tersimpan.{% endif %}
         </p>
       {% endif %}

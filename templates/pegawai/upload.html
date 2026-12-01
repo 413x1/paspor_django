@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load dokumen %}
 {% load pengajuan_extras %}
 {% block title %}Unggah Dokumen{% endblock %}
 {% block wrap_extra_class %} medium panah-select{% endblock %}
@@ -36,7 +37,7 @@
         {% if t.keterangan %}<p>{{ t.keterangan }}</p>{% endif %}
       </div>
       <div class="actions">
-        <a href="{{ t.file.url }}" target="_blank" rel="noopener" class="button is-small">⬇ Unduh</a>
+        <a href="{{ t.file|url_unduh:t.nama }}" class="button is-small">⬇ Unduh</a>
       </div>
     </div>
   {% endfor %}

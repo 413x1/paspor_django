@@ -72,7 +72,7 @@ Perubahan mengikuti pola jalur Admin BKO (`pengajuan/bko.py`) dan memerlukan sat
 | `pengajuan/alur.py` | Deskripsi timeline T2P/T2L dan sub-keterangan jalur Surat Tugas, seperti sub-keterangan jalur BKO |
 | `notifications/services.py` | Tiga notifikasi baru: Izin Prinsip diunggah (ke Admin Unor), Surat Tugas dikirim (ke Admin Biro PAKLN), dan Surat Tugas dikembalikan (ke Admin Unor) |
 | `RiwayatPengajuan.Aksi` | Aksi baru `surat_tugas_dikirim` dan `surat_tugas_dikembalikan` |
-| Uji dan dokumentasi | `pengajuan/tests_pdln.py` (`AlurTipe2Tests`), uji T2P v2, dan uji baru untuk jalur Surat Tugas; `PDLN_TIPE_2_FLOW.MD` dan `BISNIS_PROSES_PDLN.MD` |
+| Uji dan dokumentasi | `pengajuan/tests/test_pdln.py` (`AlurTipe2Tests`), uji T2P v2, dan uji baru untuk jalur Surat Tugas; `PDLN_TIPE_2_FLOW.MD` dan `BISNIS_PROSES_PDLN.MD` |
 
 ## Kasus Khusus dan Risiko
 

@@ -70,7 +70,7 @@
       <iframe id="docPreviewFrame" title="Pratinjau dokumen" src="about:blank"></iframe>
     </section>
     <footer class="modal-card-foot" style="justify-content:flex-end;">
-      <a id="docPreviewOpen" href="#" target="_blank" rel="noopener" class="button is-small">Buka di tab baru</a>
+      <a id="docPreviewUnduh" href="#" class="button is-small">{% include "partials/_ikon_aksi.html" with nama="unduh" %}Unduh</a>
       <button class="button is-small" data-modal-close>Tutup</button>
     </footer>
   </div>
@@ -325,14 +325,15 @@
       var url = $pemicu.data('doc-preview');
       // Untuk PDF: pratinjau hanya-lihat. Sembunyikan toolbar bawaan penampil (di Edge toolbar memuat alat
       // gambar, sorot, dan teks yang membuat dokumen tampak bisa diedit), panel thumbnail/bookmark, dan status bar.
-      // Pengguna tetap dapat membuka dokumen utuh lewat tombol "Buka di tab baru".
+      // Dokumen utuh diunduh sebagai attachment lewat tombol "Unduh" (URL `data-doc-unduh`), tidak dibuka di tab baru.
       var frameUrl = /\.pdf($|\?)/i.test(url)
         ? url + (url.indexOf('#') === -1 ? '#' : '&') + 'toolbar=0&navpanes=0&statusbar=0&view=FitH'
         : url;
       function bukaPratinjau() {
         $('#docPreviewTitle').text($pemicu.data('doc-title') || 'Pratinjau Dokumen');
         $('#docPreviewFrame').attr('src', frameUrl);
-        $('#docPreviewOpen').attr('href', url);
+        var unduh = $pemicu.attr('data-doc-unduh');
+        $('#docPreviewUnduh').attr('href', unduh || '#').toggle(!!unduh);
         $('#docPreviewModal').addClass('is-active');
       }
       if (ikon && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {

@@ -1,3 +1,4 @@
+{% load dokumen %}
 {# Satu baris formset Dasar Kegiatan (B15). Context: f (DasarKegiatanForm), nomor #}
 <div class="dasar-row" data-dasar-row>
   {% for hidden in f.hidden_fields %}{{ hidden }}{% endfor %}
@@ -27,7 +28,7 @@
     {% include "partials/_input_berkas.html" with field=f.berkas %}
     {% if f.instance.berkas %}
       <p class="helptext">Berkas saat ini:
-        <a href="#" data-doc-preview="{{ f.instance.berkas.url }}" data-doc-title="Dasar Kegiatan">{% include "partials/_ikon_mata.html" %}Lihat</a> — pilih berkas baru untuk mengganti.</p>
+        <a href="#" data-doc-preview="{{ f.instance.berkas|url_pratinjau }}" data-doc-unduh="{{ f.instance.berkas|url_unduh }}" data-doc-title="Dasar Kegiatan">{% include "partials/_ikon_mata.html" %}Lihat</a> — pilih berkas baru untuk mengganti.</p>
     {% endif %}
     {% for e in f.berkas.errors %}<p class="help is-danger">{{ e }}</p>{% endfor %}
   </div>

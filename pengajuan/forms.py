@@ -10,7 +10,7 @@ from django.forms.models import BaseInlineFormSet, ModelChoiceIterator, inlinefo
 from django.utils import timezone
 
 from paspor.kalender import AKHIR_PEKAN, hitung_hari_kerja
-from paspor.validators import MAKS_UKURAN, PDF_ACCEPT, validate_pdf, validate_pdf_laporan, validate_ukuran
+from paspor.validators import MAKS_UKURAN, PDF_ACCEPT, validate_pdf, validate_pdf_laporan, validate_template
 from paspor.models import (
     TIPE_KEGIATAN_BPSDM, DasarKegiatan, HariLibur, KategoriPerjalanan, Kegiatan, Negara, SumberPembiayaan,
     berlaku_untuk_tipe, kategori_pendidikan, kategori_untuk_bpsdm,
@@ -481,7 +481,7 @@ class DokumenTemplateForm(forms.ModelForm):
         berkas = self.cleaned_data.get("file")
         # Hanya berkas yang baru diunggah (punya `content_type`), bukan berkas lama.
         if berkas and hasattr(berkas, "content_type"):
-            validate_ukuran(berkas)  # maks. 2 MB
+            validate_template(berkas)  # maks. 2 MB, isi sesuai ekstensi, PDF tanpa konten aktif
         return berkas
 
     def clean(self):

@@ -406,7 +406,8 @@ Aturan:
 - Unggahan dokumen: **PDF saja**, ukuran **maks. 2 MB**; khusus **Dokumen Laporan
   PDLN maks. 10 MB**. Template Dokumen (PDF/DOCX) dan impor kalender (XLSX/CSV)
   juga maks. 2 MB. Validasi server di `paspor/validators.py` (`validate_pdf`,
-  `validate_pdf_laporan`, `validate_ukuran`, `periksa_pdf`); di browser lewat
+  `validate_pdf_laporan`, `validate_template`, `validate_ukuran`, `periksa_pdf`),
+  termasuk penolakan PDF berisi konten aktif/terenkripsi (`paspor/pdf_aman.py`); di browser lewat
   atribut `data-max-mb` pada input (`berkasUkuranValid` di `base.html`). Sebutkan
   batasnya di label field, mis. "Berkas PDF (maks. 2 MB)".
 - **Jangan menampilkan input berkas native** (tombol "Choose File" bawaan browser):
@@ -533,11 +534,13 @@ Jenis modal:
 | Modal | Kelas | Lebar |
 |---|---|---|
 | Pilihan / form kecil | `.modal.paspor-modal` | maks 400px |
-| Pratinjau dokumen (bersama) | `#docPreviewModal` + `.doc-preview-card` — buka dengan `data-doc-preview="URL"` | 960px |
+| Pratinjau dokumen (bersama) | `#docPreviewModal` + `.doc-preview-card` — buka dengan `data-doc-preview="{{ f\|url_pratinjau }}" data-doc-unduh="{{ f\|url_unduh }}"` (`{% load dokumen %}`) | 960px |
 | Konfirmasi / notifikasi | `#pasporDialog` (`.paspor-dialog`) — lewat `data-confirm` | sedang, teks rata tengah |
 
 Aturan: modal selalu menutupi sidebar; tutup dengan tombol ×, "Tutup", klik
 latar, atau `Esc`. Jangan membuat modal pratinjau sendiri — pakai yang bersama.
+Tautan/tombol unduh dokumen pengguna memakai `{{ f|url_unduh }}` (attachment) dan
+**tanpa** `target="_blank"`; jangan memakai `{{ f.url }}` langsung.
 
 ---
 

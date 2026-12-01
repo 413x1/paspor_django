@@ -20,6 +20,7 @@ from accounts.forms import EditUserForm, KelolaPeranForm, PraDaftarForm, TambahP
 from accounts.models import URUTAN_PERAN, PeranUser, User
 from paspor.integrasi import ehrm
 from logs.models import ActivityLog
+from paspor.unduhan import url_unduh
 from paspor.validators import periksa_pdf
 from logs.utils import catat_riwayat, log_aktivitas, record_activity
 from notifications import services as notif
@@ -426,7 +427,7 @@ def histori_generate_data(request):
     data = []
     for idx, log in enumerate(page):
         aksi_html = render_to_string("partials/_aksi_master.html", {
-            "objek": "dokumen yang dihasilkan", "unduh_url": log.file.url,
+            "objek": "dokumen yang dihasilkan", "unduh_url": url_unduh(log.file),
         }).strip() if log.file else mark_safe('<span class="cell-muted">Berkas tidak tersedia</span>')
 
         data.append([
@@ -970,7 +971,7 @@ def templates_data(request):
             )
 
         aksi_html = render_to_string("partials/_aksi_template.html", {
-            "unduh_url": t.file.url, "edit_url": reverse("pakln:edit_template", args=[t.pk]),
+            "unduh_url": url_unduh(t.file, t.nama), "edit_url": reverse("pakln:edit_template", args=[t.pk]),
             "toggle_url": reverse("pakln:toggle_template", args=[t.pk]), "aktif": t.aktif,
             "hapus_url": reverse("pakln:hapus_template", args=[t.pk]),
         }).strip()
