@@ -1,14 +1,13 @@
 import base64
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from django.contrib import messages
 from django.contrib.staticfiles import finders
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Prefetch, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.defaultfilters import date as filter_tanggal
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
@@ -30,7 +29,7 @@ from paspor.impor_libur import ImporError, baca_berkas, buat_template_xlsx, simp
 from paspor.kalender import AKHIR_PEKAN, hitung_hari_kalender
 from paspor.models import HariLibur, KategoriPerjalanan, Negara, SumberPembiayaan
 
-from . import alur, bko, pembatalan, persyaratan, report, riwayat, surat_tugas, tahap
+from . import alur, bko, pelaporan_tabel, pembatalan, persyaratan, report, riwayat, surat_tugas, tahap
 from .decorators import role_required, tolak_pengajuan_sendiri
 from .forms import (
     DokumenTemplateForm, HariLiburForm, ImporHariLiburForm, KategoriPerjalananForm,
@@ -427,9 +426,9 @@ def histori_generate_data(request):
 
     data = []
     for idx, log in enumerate(page):
-        aksi_html = format_html(
-            '<a href="{}" class="button is-small">⬇ Unduh</a>', url_unduh(log.file),
-        ) if log.file else mark_safe('<span class="cell-muted">Berkas tidak tersedia</span>')
+        aksi_html = render_to_string("partials/_aksi_master.html", {
+            "objek": "dokumen yang dihasilkan", "unduh_url": url_unduh(log.file),
+        }).strip() if log.file else mark_safe('<span class="cell-muted">Berkas tidak tersedia</span>')
 
         data.append([
             start + idx + 1,
@@ -508,12 +507,12 @@ def dashboard_data(request):
             aksi_html = mark_safe('<span class="cell-muted">Menunggu Admin BPSDM</span>')
         elif p.status == Pengajuan.Status.PROSES_PAKLN and not p.preview_pakln_agree:
             aksi_html = format_html(
-                '<a href="{}" class="button is-warning is-small">TL →</a>',
+                '<a href="{}" class="button is-warning is-small">TL</a>',
                 reverse("pakln:preview", args=[p.kode]),
             )
         elif p.status == Pengajuan.Status.PROSES_PAKLN:
             aksi_html = format_html(
-                '<a href="{}" class="button is-warning is-small">TL →</a>',
+                '<a href="{}" class="button is-warning is-small">TL</a>',
                 reverse("pakln:upload_dokumen", args=[p.kode]),
             )
         else:
@@ -712,10 +711,9 @@ def users_data(request):
             status_html = mark_safe(
                 '<span class="tag paspor-status is-belum"><span class="dot"></span>Nonaktif</span>'
             )
-        aksi_html = format_html(
-            '<a href="{}" class="button is-small">✎ Edit</a>',
-            reverse("pakln:edit_user", args=[u.pk]),
-        )
+        aksi_html = render_to_string("partials/_aksi_master.html", {
+            "objek": "user", "edit_url": reverse("pakln:edit_user", args=[u.pk]),
+        }).strip()
         data.append([
             format_html("<strong>{}</strong>", u.username),
             format_html(
@@ -740,7 +738,7 @@ def users_data(request):
 
 
 def _ringkas_perubahan(perubahan):
-    return "; ".join(f"{f}: {lama or '—'} → {baru or '—'}" for f, (lama, baru) in perubahan.items())
+    return "; ".join(f"{f}: dari {lama or '—'} menjadi {baru or '—'}" for f, (lama, baru) in perubahan.items())
 
 
 def _sinkron_ehrm(request, user_obj, buka_kunci=()):
@@ -967,26 +965,16 @@ def templates_data(request):
             status_html = mark_safe(
                 '<span class="tag paspor-status is-selesai"><span class="dot"></span>Aktif</span>'
             )
-            toggle_label = "🙈 Sembunyikan"
         else:
             status_html = mark_safe(
                 '<span class="tag paspor-status is-belum"><span class="dot"></span>Disembunyikan</span>'
             )
-            toggle_label = "👁 Tampilkan"
 
-        aksi_html = format_html(
-            '<div class="table-actions">'
-            '<a href="{}" class="button is-small">⬇ Unduh</a>'
-            '<a href="{}" class="button is-small">✎ Edit</a>'
-            '<button type="button" class="button is-small" data-template-toggle="{}">{}</button>'
-            '<button type="button" class="button is-small is-danger" data-template-hapus="{}">🗑 Hapus</button>'
-            '</div>',
-            url_unduh(t.file, t.nama),
-            reverse("pakln:edit_template", args=[t.pk]),
-            reverse("pakln:toggle_template", args=[t.pk]),
-            toggle_label,
-            reverse("pakln:hapus_template", args=[t.pk]),
-        )
+        aksi_html = render_to_string("partials/_aksi_template.html", {
+            "unduh_url": url_unduh(t.file, t.nama), "edit_url": reverse("pakln:edit_template", args=[t.pk]),
+            "toggle_url": reverse("pakln:toggle_template", args=[t.pk]), "aktif": t.aktif,
+            "hapus_url": reverse("pakln:hapus_template", args=[t.pk]),
+        }).strip()
         data.append([nama_html, target_html, unit_html, kategori_html, status_html, aksi_html])
 
     return JsonResponse({
@@ -1103,28 +1091,21 @@ def negara_data(request):
             status_html = mark_safe(
                 '<span class="tag paspor-status is-selesai"><span class="dot"></span>Aktif</span>'
             )
-            toggle_label = "🙏 Nonaktifkan"
         else:
             status_html = mark_safe(
                 '<span class="tag paspor-status is-belum"><span class="dot"></span>Nonaktif</span>'
             )
-            toggle_label = "👁 Aktifkan"
 
-        aksi_html = format_html(
-            '<div class="table-actions">'
-            '<a href="{}" class="button is-small">✎ Edit</a>'
-            '<button type="button" class="button is-small" data-negara-toggle="{}">{}</button>'
-            '<button type="button" class="button is-small is-danger" data-negara-hapus="{}">🗑 Hapus</button>'
-            '</div>',
-            reverse("pakln:edit_negara", args=[n.pk]),
-            reverse("pakln:toggle_negara", args=[n.pk]),
-            toggle_label,
-            reverse("pakln:hapus_negara", args=[n.pk]),
-        )
+        aksi_html = render_to_string("partials/_aksi_master.html", {
+            "objek": "negara", "aktif": n.is_active,
+            "edit_url": reverse("pakln:edit_negara", args=[n.pk]),
+            "toggle_url": reverse("pakln:toggle_negara", args=[n.pk]), "attr_toggle": "data-negara-toggle",
+            "hapus_url": reverse("pakln:hapus_negara", args=[n.pk]), "attr_hapus": "data-negara-hapus",
+        }).strip()
         data.append([
             format_html(
                 "<strong>{}</strong>{}", n.nama_negara,
-                format_html('<br><span class="badge-auto">Perlu Visa</span>') if n.perlu_visa else "",
+                mark_safe('<br><span class="badge-auto">Perlu Visa</span>') if n.perlu_visa else "",
             ),
             escape(n.kode_negara or "—"),
             status_html,
@@ -1313,12 +1294,10 @@ def kalender_data(request):
             status_html = mark_safe(
                 '<span class="tag paspor-status is-selesai"><span class="dot"></span>Aktif</span>'
             )
-            toggle_label = "🙏 Nonaktifkan"
         else:
             status_html = mark_safe(
                 '<span class="tag paspor-status is-belum"><span class="dot"></span>Nonaktif</span>'
             )
-            toggle_label = "👁 Aktifkan"
 
         hari = _HARI_ID[h.tanggal.weekday()]
         if h.tanggal.weekday() in AKHIR_PEKAN:
@@ -1326,17 +1305,12 @@ def kalender_data(request):
         else:
             hari_html = escape(hari)
 
-        aksi_html = format_html(
-            '<div class="table-actions">'
-            '<a href="{}" class="button is-small">✎ Edit</a>'
-            '<button type="button" class="button is-small" data-libur-toggle="{}">{}</button>'
-            '<button type="button" class="button is-small is-danger" data-libur-hapus="{}">🗑 Hapus</button>'
-            '</div>',
-            reverse("pakln:edit_hari_libur", args=[h.pk]),
-            reverse("pakln:toggle_hari_libur", args=[h.pk]),
-            toggle_label,
-            reverse("pakln:hapus_hari_libur", args=[h.pk]),
-        )
+        aksi_html = render_to_string("partials/_aksi_master.html", {
+            "objek": "hari libur", "aktif": h.is_active,
+            "edit_url": reverse("pakln:edit_hari_libur", args=[h.pk]),
+            "toggle_url": reverse("pakln:toggle_hari_libur", args=[h.pk]), "attr_toggle": "data-libur-toggle",
+            "hapus_url": reverse("pakln:hapus_hari_libur", args=[h.pk]), "attr_hapus": "data-libur-hapus",
+        }).strip()
         data.append([
             format_html("<strong>{}</strong>", _tanggal_indonesia(h.tanggal)),
             hari_html,
@@ -1529,24 +1503,17 @@ def sumber_pembiayaan_data(request):
             status_html = mark_safe(
                 '<span class="tag paspor-status is-selesai"><span class="dot"></span>Aktif</span>'
             )
-            toggle_label = "🙏 Nonaktifkan"
         else:
             status_html = mark_safe(
                 '<span class="tag paspor-status is-belum"><span class="dot"></span>Nonaktif</span>'
             )
-            toggle_label = "👁 Aktifkan"
 
-        aksi_html = format_html(
-            '<div class="table-actions">'
-            '<a href="{}" class="button is-small">✎ Edit</a>'
-            '<button type="button" class="button is-small" data-sumber-toggle="{}">{}</button>'
-            '<button type="button" class="button is-small is-danger" data-sumber-hapus="{}">🗑 Hapus</button>'
-            '</div>',
-            reverse("pakln:edit_sumber_pembiayaan", args=[s.pk]),
-            reverse("pakln:toggle_sumber_pembiayaan", args=[s.pk]),
-            toggle_label,
-            reverse("pakln:hapus_sumber_pembiayaan", args=[s.pk]),
-        )
+        aksi_html = render_to_string("partials/_aksi_master.html", {
+            "objek": "sumber pembiayaan", "aktif": s.is_active,
+            "edit_url": reverse("pakln:edit_sumber_pembiayaan", args=[s.pk]),
+            "toggle_url": reverse("pakln:toggle_sumber_pembiayaan", args=[s.pk]), "attr_toggle": "data-sumber-toggle",
+            "hapus_url": reverse("pakln:hapus_sumber_pembiayaan", args=[s.pk]), "attr_hapus": "data-sumber-hapus",
+        }).strip()
         data.append([
             format_html("<strong>{}</strong>", s.nama),
             s.get_tipe_perjalanan_display(),
@@ -1686,24 +1653,17 @@ def kategori_data(request):
             status_html = mark_safe(
                 '<span class="tag paspor-status is-selesai"><span class="dot"></span>Aktif</span>'
             )
-            toggle_label = "🙏 Nonaktifkan"
         else:
             status_html = mark_safe(
                 '<span class="tag paspor-status is-belum"><span class="dot"></span>Nonaktif</span>'
             )
-            toggle_label = "👁 Aktifkan"
 
-        aksi_html = format_html(
-            '<div class="table-actions">'
-            '<a href="{}" class="button is-small">✎ Edit</a>'
-            '<button type="button" class="button is-small" data-kategori-toggle="{}">{}</button>'
-            '<button type="button" class="button is-small is-danger" data-kategori-hapus="{}">🗑 Hapus</button>'
-            '</div>',
-            reverse("pakln:edit_kategori", args=[k.pk]),
-            reverse("pakln:toggle_kategori", args=[k.pk]),
-            toggle_label,
-            reverse("pakln:hapus_kategori", args=[k.pk]),
-        )
+        aksi_html = render_to_string("partials/_aksi_master.html", {
+            "objek": "kategori perjalanan", "aktif": k.is_active,
+            "edit_url": reverse("pakln:edit_kategori", args=[k.pk]),
+            "toggle_url": reverse("pakln:toggle_kategori", args=[k.pk]), "attr_toggle": "data-kategori-toggle",
+            "hapus_url": reverse("pakln:hapus_kategori", args=[k.pk]), "attr_hapus": "data-kategori-hapus",
+        }).strip()
         data.append([
             format_html("<strong>{}</strong>", k.nama_kategori),
             k.get_jenis_perjalanan_display(),
@@ -2053,28 +2013,10 @@ def hapus_dokumen(request, kode, jenis):
 # Pelaporan PDLN — verifikasi (BISNIS_PROSES_PDLN.MD §4.4)
 # ---------------------------------------------------------------------------
 
-def _qs_pelaporan(user):
-    """PDLN berstatus Selesai (wajib lapor) yang terlihat oleh `user` — dasar halaman Pelaporan PDLN."""
-    return report.queryset_untuk(user).filter(
-        jenis_perjalanan=Pengajuan.JenisPerjalanan.PDLN, status=Pengajuan.Status.SELESAI,
-    )
-
-
-def _hitung_pelaporan(qs):
-    """Angka 6 kartu ringkasan lewat agregasi database (satu query) — aturannya sama dengan
-    `views_unor._konteks_pelaporan`: laporan draft dihitung "belum melapor"; "terlambat" hanya untuk
-    yang belum melapor dan sudah lewat `report.BATAS_HARI_LAPORAN` hari sejak tanggal kembali."""
-    batas = timezone.localdate() - timedelta(days=report.BATAS_HARI_LAPORAN)
-    belum_lapor = Q(laporan_pdln__isnull=True) | Q(laporan_pdln__status=LaporanPdln.Status.DRAFT)
-    hitung = qs.aggregate(
-        selesai=Count("pk"),
-        menunggu=Count("pk", filter=Q(laporan_pdln__status=LaporanPdln.Status.MENUNGGU)),
-        dikembalikan=Count("pk", filter=Q(laporan_pdln__status=LaporanPdln.Status.DIKEMBALIKAN)),
-        disetujui=Count("pk", filter=Q(laporan_pdln__status=LaporanPdln.Status.DISETUJUI)),
-        terlambat=Count("pk", filter=belum_lapor & Q(tgl_kembali__lt=batas)),
-    )
-    hitung["belum"] = hitung["selesai"] - hitung["menunggu"] - hitung["dikembalikan"] - hitung["disetujui"]
-    return hitung
+# Aturan tabel, kartu ringkasan, dan endpoint server-side dipakai bersama Admin Unor: lihat `pelaporan_tabel`.
+# Alias di bawah dipertahankan karena dipakai tes.
+_qs_pelaporan = pelaporan_tabel.qs_pelaporan
+_hitung_pelaporan = pelaporan_tabel.hitung_pelaporan
 
 
 @role_required("admin_pakln")
@@ -2089,82 +2031,10 @@ def pelaporan(request):
     })
 
 
-# Kolom tabel Pelaporan PDLN (index sesuai urutan kolom pada pelaporan.html) -> field ORDER BY.
-# Kolom Negara (many-to-many), Status Pelaporan (turunan), dan Aksi tidak dapat diurutkan.
-_PELAPORAN_ORDER_FIELDS = {
-    "0": "pegawai__profile__nama",
-    "1": "unit_organisasi__alias",
-    "2": "kode",
-    "4": "tgl_kembali",
-    "6": "laporan_pdln__uploaded_at",
-}
-
-
-def _cari_pelaporan(nilai):
-    return (
-        Q(kode__icontains=nilai)
-        | Q(pegawai__profile__nama__icontains=nilai)
-        | Q(pegawai__profile__nip__icontains=nilai)
-        | Q(unit_organisasi__alias__icontains=nilai)
-        | Q(unit_organisasi__name__icontains=nilai)
-        | Q(tujuan_negara__nama_negara__icontains=nilai)
-    )
-
-
 @role_required("admin_pakln")
 def pelaporan_data(request):
-    """Endpoint JSON server-side untuk tabel Pelaporan PDLN (protokol DataTables: draw/start/length/
-    search/order pada GET), mengikuti pola `dashboard_data`. Isi baris mengikuti `_konteks_pelaporan`."""
-    qs = (
-        _qs_pelaporan(request.user)
-        .select_related("pegawai__profile", "unit_organisasi", "laporan_pdln")
-        .prefetch_related("tujuan_negara")
-    )
-    hari_ini = timezone.localdate()
-
-    def baris(p):
-        profil = getattr(p.pegawai, "profile", None)
-        laporan = p.laporan
-        if laporan is not None and laporan.status == LaporanPdln.Status.DRAFT:
-            laporan = None   # draft belum dilaporkan: dihitung "belum melapor"
-        status = laporan.status if laporan else "belum"
-        terlambat = bool(laporan is None and p.tgl_kembali and (hari_ini - p.tgl_kembali).days > report.BATAS_HARI_LAPORAN)
-        uraian = [] if laporan is None else [
-            ("Tujuan Kegiatan", laporan.tujuan_kegiatan), ("Materi Kegiatan", laporan.materi_kegiatan),
-            ("Tindak Lanjut", laporan.tindak_lanjut), ("Dampak Rekomendasi", laporan.dampak_rekomendasi),
-        ]
-        pegawai_html = format_html(
-            '{}<br><span class="cell-muted">{}</span>',
-            profil.nama if profil else "", profil.nip if profil else "",
-        )
-        kode_html = format_html(
-            '<a href="{}">{}</a><br><span class="cell-muted">{}</span>',
-            reverse("pakln:preview", kwargs={"kode": p.kode}), p.kode, p.jenis_label,
-        )
-        status_html_ = format_html(
-            "{}{}",
-            laporan.get_status_display() if laporan else "Belum melapor",
-            mark_safe('<br><span class="text-danger is-strong">Terlambat</span>') if terlambat else "",
-        )
-        aksi_html = render_to_string("partials/_pelaporan_aksi.html", {
-            "p": p, "laporan": laporan, "status": status, "uraian": uraian,
-            "verifikasi_url": reverse("pakln:verifikasi_laporan", kwargs={"kode": p.kode}),
-        }).strip()
-        return [
-            pegawai_html,
-            p.unit_organisasi.alias if p.unit_organisasi else "—",
-            kode_html,
-            # `.all()` memakai hasil prefetch (tanpa query per baris), berbeda dengan `tujuan_negara_display`.
-            ", ".join(n.nama_negara for n in p.tujuan_negara.all()),
-            filter_tanggal(p.tgl_kembali, "d M Y") if p.tgl_kembali else "",
-            status_html_,
-            filter_tanggal(laporan.uploaded_at, "d M Y") if laporan and laporan.uploaded_at else "—",
-            aksi_html,
-        ]
-
-    return report.datatable(
-        request, qs, _PELAPORAN_ORDER_FIELDS, baris, _cari_pelaporan, default_order="-tgl_selesai",
-    )
+    """Endpoint JSON server-side untuk tabel Pelaporan PDLN (protokol DataTables), mengikuti pola `dashboard_data`."""
+    return pelaporan_tabel.respons_data(request, preview_url="pakln:preview", verifikasi_url="pakln:verifikasi_laporan")
 
 
 @role_required("admin_pakln")
