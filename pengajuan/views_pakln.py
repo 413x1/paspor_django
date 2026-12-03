@@ -947,6 +947,8 @@ def templates_data(request):
             target_parts.append('<span class="badge-auto">Pegawai</span>')
         if t.untuk_admin_unor:
             target_parts.append('<span class="badge-auto">Admin Unor</span>')
+        if t.untuk_pelaporan_pdln:
+            target_parts.append('<span class="badge-auto">Pelaporan PDLN</span>')
         target_html = mark_safe("".join(target_parts))
 
         units = list(t.unit_organisasi.all())
