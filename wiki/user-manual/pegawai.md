@@ -148,7 +148,7 @@ Setelah pengajuan berstatus **Selesai**, bagian **Dokumen Hasil PDLN** pada Moni
 2. Pada daftar, klik **Pelaporan PDLN** di baris pengajuan Anda.
 3. Isi **Uraian Laporan**: Tujuan Kegiatan, Materi Kegiatan, Tindak Lanjut, dan Dampak Rekomendasi.
 4. Isi **Estimasi Biaya (Rp)** dan **Realisasi Biaya (Rp)**.
-5. Unggah **Dokumen Laporan Kegiatan** (PDF, maksimal 10 MB).
+5. Unggah **Dokumen Laporan Kegiatan** (PDF, maksimal 10 MB). Bila Biro PAKLN menyediakan format laporan, unduh dari kotak **Template Dokumen Tersedia** di bagian atas halaman.
 6. Klik **Simpan** untuk menyimpan sebagai draft (isian boleh belum lengkap), atau **Laporkan** untuk menyampaikan laporan ke Biro PAKLN. Pada dialog konfirmasi, klik **Ya, Laporkan**.
 7. Pantau status pada kolom **Status Pelaporan**. Klik **Lihat Laporan** untuk membuka laporan yang sudah dikirim.
 

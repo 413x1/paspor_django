@@ -565,6 +565,7 @@ def laporan_form(request, kode):
         "form": form,
         "dapat_diubah": dapat_diubah,
         "dibekukan": dibekukan,
+        "templates": tahap.templates_pelaporan(request.user, pengajuan) if dapat_diubah else [],
         "tanggal_pelaksanaan": _tanggal_pelaksanaan(pengajuan),
         "negara_tujuan": " — ".join(
             bagian for bagian in (pengajuan.tujuan_negara_display, getattr(pengajuan.detail, "kota_tujuan", "")) if bagian
