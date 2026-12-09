@@ -56,6 +56,16 @@ def templates_untuk(user, pengajuan, tahap):
     ]
 
 
+def templates_pelaporan(user, pengajuan):
+    """Template untuk halaman Pelaporan PDLN Pegawai: aktif dan bercentang "Tampilkan di Pelaporan PDLN".
+    Centang per peran sengaja tidak dicek, sehingga template khusus Pelaporan tidak harus ikut tampil di
+    Unggah Dokumen Pegawai. Batasan Unit Organisasi, Kategori, dan Jenis Perjalanan tetap berlaku."""
+    return [
+        t for t in DokumenTemplate.objects.filter(aktif=True, untuk_pelaporan_pdln=True).prefetch_related("unit_organisasi")
+        if t.relevan_untuk(user, kategori=pengajuan.kategori, jenis_perjalanan=pengajuan.jenis_perjalanan, cek_peran=False)
+    ]
+
+
 def _catat(request, pengajuan, aktivitas, deskripsi, berhasil=True, detail=""):
     """Catat unggah/hapus dokumen ke Log Sistem (lihat wiki/instructions/SYSTEM_LOGGING.MD)."""
     record_activity(

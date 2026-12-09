@@ -681,6 +681,10 @@ class DokumenTemplate(models.Model):
     untuk_pegawai = models.BooleanField("Untuk Pegawai", default=True)
     untuk_admin_unor = models.BooleanField("Untuk Admin Unor", default=True)
     untuk_admin_bpsdm = models.BooleanField("Untuk Admin BPSDM", default=False)
+    untuk_pelaporan_pdln = models.BooleanField(
+        "Untuk Pelaporan PDLN", default=False,
+        help_text="Tampil di halaman Pelaporan PDLN milik Pegawai. Matikan \"Tampilkan untuk Pegawai\" bila template ini hanya untuk Pelaporan PDLN, agar tidak ikut tampil di Unggah Dokumen.",
+    )
     jenis_perjalanan = models.CharField(
         "Jenis Perjalanan Tertentu", max_length=20, blank=True,
         choices=Pengajuan.JenisPerjalanan.choices,
@@ -718,17 +722,19 @@ class DokumenTemplate(models.Model):
     def __str__(self):
         return self.nama
 
-    def relevan_untuk(self, user, kategori=None, jenis_perjalanan=None):
+    def relevan_untuk(self, user, kategori=None, jenis_perjalanan=None, cek_peran=True):
         """True jika template ini semestinya ditampilkan untuk `user`
         (Pegawai/Admin Unor/Admin BPSDM), opsional difilter kategori dan
-        jenis perjalanan pengajuan yang sedang berjalan."""
+        jenis perjalanan pengajuan yang sedang berjalan. `cek_peran=False`
+        melewati centang per peran (dipakai Pelaporan PDLN, yang punya
+        centang sendiri `untuk_pelaporan_pdln`)."""
         if not self.aktif:
             return False
-        if user.role == "pegawai" and not self.untuk_pegawai:
+        if cek_peran and user.role == "pegawai" and not self.untuk_pegawai:
             return False
-        if user.role == "admin_unor" and not self.untuk_admin_unor:
+        if cek_peran and user.role == "admin_unor" and not self.untuk_admin_unor:
             return False
-        if user.role == "admin_bpsdm" and not self.untuk_admin_bpsdm:
+        if cek_peran and user.role == "admin_bpsdm" and not self.untuk_admin_bpsdm:
             return False
         if self.jenis_perjalanan and jenis_perjalanan and self.jenis_perjalanan != jenis_perjalanan:
             return False

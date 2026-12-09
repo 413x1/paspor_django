@@ -445,7 +445,7 @@ class DokumenTemplateForm(forms.ModelForm):
         model = DokumenTemplate
         fields = [
             "nama", "keterangan", "file",
-            "untuk_pegawai", "untuk_admin_unor", "untuk_admin_bpsdm",
+            "untuk_pegawai", "untuk_admin_unor", "untuk_admin_bpsdm", "untuk_pelaporan_pdln",
             "jenis_perjalanan", "unit_organisasi", "kategori", "aktif",
         ]
         widgets = {
@@ -458,6 +458,7 @@ class DokumenTemplateForm(forms.ModelForm):
             "untuk_pegawai": "Tampilkan untuk Pegawai",
             "untuk_admin_unor": "Tampilkan untuk Admin Unor",
             "untuk_admin_bpsdm": "Tampilkan untuk Admin BPSDM",
+            "untuk_pelaporan_pdln": "Tampilkan di Pelaporan PDLN (Pegawai)",
             "jenis_perjalanan": "Batasi untuk Jenis Perjalanan tertentu",
             "unit_organisasi": "Batasi untuk Unit Organisasi tertentu",
             "kategori": "Batasi untuk Kategori Perjalanan tertentu",
@@ -486,9 +487,12 @@ class DokumenTemplateForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        if not (cleaned.get("untuk_pegawai") or cleaned.get("untuk_admin_unor") or cleaned.get("untuk_admin_bpsdm")):
+        if not (
+            cleaned.get("untuk_pegawai") or cleaned.get("untuk_admin_unor") or cleaned.get("untuk_admin_bpsdm")
+            or cleaned.get("untuk_pelaporan_pdln")
+        ):
             raise forms.ValidationError(
-                "Pilih minimal salah satu target: Pegawai, Admin Unor, atau Admin BPSDM."
+                "Pilih minimal salah satu target: Pegawai, Admin Unor, Admin BPSDM, atau Pelaporan PDLN."
             )
         return cleaned
 
