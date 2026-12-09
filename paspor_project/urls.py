@@ -23,7 +23,4 @@ urlpatterns = [
     path("profil/", views_pegawai.profil, name="profil"),
     path("user-manual/", views_pegawai.user_manual, name="user_manual"),
     path("notifikasi/", include(("notifications.urls", "notifications"), namespace="notifications")),
-
-    # Demo unggah berkas PDF ke bucket S3 — publik, tanpa login (lihat wiki/instructions/S3BUCKET_FILE_UPLOAD.MD)
-    path("upload/", include(("fileupload.urls", "fileupload"), namespace="fileupload")),
 ]
