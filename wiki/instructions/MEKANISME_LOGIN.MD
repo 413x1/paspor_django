@@ -6,6 +6,7 @@ Dokumen terkait:
 - [SSO_PROFIL_ROLE_GANDA_IMPLEMENTATION_PLAN.MD](SSO_PROFIL_ROLE_GANDA_IMPLEMENTATION_PLAN.MD): rancangan SSO dan role ganda.
 - [SYSTEM_LOGGING.MD](SYSTEM_LOGGING.MD): Log Sistem.
 - [DEPLOY_SYNOLOGY.MD](DEPLOY_SYNOLOGY.MD): deployment.
+- [`tools/sso_tiruan/README.md`](../../tools/sso_tiruan/README.md): server SSO tiruan untuk pengujian lokal.
 
 ---
 
@@ -14,7 +15,7 @@ Dokumen terkait:
 | Aspek | Ringkasan |
 |---|---|
 | Halaman login | Satu halaman untuk semua peran: `/login/` (`accounts.views.login_view`) |
-| Metode | (a) Username & password; (b) SSO (`/login/sso/`) |
+| Metode | (a) Username & password; (b) SSO Kementerian PU (`/login/sso/`, OAuth 2.0 Authorization Code) |
 | Setelah login | `/` (`role_redirect`) mengarahkan ke beranda/dasbor sesuai **peran aktif** |
 | Role ganda | Peran aktif disimpan di sesi dan dapat diganti tanpa login ulang (`/akun/peran/`) |
 | Pembatas login | 5x gagal per **IP + username** atau 20x gagal per **IP** membuat login diblokir 10 menit (HTTP 429) |
@@ -61,26 +62,80 @@ login_view → authenticate(username, password)
 
 ## 3. Login SSO
 
-**Rute:** `/login/sso/` (nama URL `sso_login`). Logikanya ada di `accounts/sso.py`. Tombol **"Masuk dengan SSO"** tampil bila `SSO_ENABLED=True`, atau bila `DEBUG=True` (stub).
+**Rute:** `/login/sso/` (nama URL `sso_login`) dan `/login/sso/callback/` (`sso_callback`). Protokolnya OAuth 2.0 Authorization Code sesuai *Pedoman Teknis SSO Kementerian PU v1.0*. Adaptor protokol ada di `accounts/sso_pu.py`; alur inti (cari, tautkan, atau buat akun) ada di `accounts/sso.py`. Tombol **"Masuk dengan SSO"** tampil bila `SSO_ENABLED=True`, atau bila `DEBUG=True` (stub).
 
 | Kondisi | Perilaku `/login/sso/` |
 |---|---|
-| `SSO_ENABLED=True` | Adaptor protokol (OIDC/SAML/CAS) **belum diimplementasikan** (menunggu keputusan Q1). Saat ini pengguna dikembalikan ke `/login/` dengan pesan "Login SSO belum tersedia". |
-| `SSO_ENABLED=False`, `DEBUG=True` | **Stub pengembangan:** pilih NIP dari data stub e-HRM, lalu alur SSO dijalankan seolah penyedia SSO mengembalikan NIP tersebut. |
-| `SSO_ENABLED=False`, `DEBUG=False` | 404 |
+| `SSO_ENABLED=True`, konfigurasi lengkap | Dialihkan ke `SSO_BASE_URL/connect/authorize` |
+| `SSO_ENABLED=True`, ada variabel wajib yang kosong | Kembali ke `/login/` dengan pesan "Login SSO belum dikonfigurasi". `manage.py check` juga memberi error `accounts.E001` (lihat §8) |
+| `SSO_ENABLED=False`, `DEBUG=True` | **Stub pengembangan:** pilih NIP dari data stub e-HRM, lalu alur inti dijalankan seolah SSO mengembalikan NIP tersebut |
+| `SSO_ENABLED=False`, `DEBUG=False` | 404. `/login/sso/callback/` selalu 404 bila `SSO_ENABLED=False` |
 
-Alur inti `masuk_dari_sso(request, sub, nip, klaim)` tidak bergantung pada protokol. Adaptor yang nanti dibuat cukup memvalidasi respons penyedia lalu memanggil fungsi ini:
+### 3.1 Alur
+
+```
+Klik "Masuk dengan SSO"
+  │  /login/sso/: buat state acak, simpan di sesi (+ code_verifier bila SSO_PKCE=True)
+  ▼
+SSO  GET /connect/authorize?client_id&redirect_uri&response_type=code&scope&state[&code_challenge]
+  │  pengguna login di halaman SSO
+  ▼
+GET /login/sso/callback/?code&state
+  │  1. ada parameter error dari SSO     → ditolak (access_denied = dibatalkan pengguna)
+  │  2. state cocok dan umurnya < 10 mnt → state dihapus dari sesi (sekali pakai)
+  │  3. POST /connect/token  (dari server, dengan client_secret)  → access_token
+  │  4. GET  /connect/userinfo (Authorization: Bearer)             → id, nip
+  │  5. masuk_dari_sso(sub=id, nip=nip) → login(); sesi ditandai sso_pu_login
+  ▼
+redirect "/" ──► role_redirect ──► beranda sesuai peran aktif
+```
+
+- **Data yang disimpan:** hanya `id` userinfo (sebagai `User.sso_sub`) dan penanda sesi `sso_pu_login` untuk logout SSO (§5). Access token, refresh token, dan respons userinfo hanya dipakai selama permintaan callback, dan tidak disimpan di sesi, database, maupun log. Field sensitif userinfo (mis. `noktp`, `npwp`) tidak dibaca sama sekali.
+- **ID sesi** dibuat ulang oleh `login()` setelah login berhasil.
+- **Pencocokan state** memakai `hmac.compare_digest`. State hanya berlaku sekali dan selama 10 menit (`sso_pu.UMUR_STATE`).
+- **Batas waktu** permintaan token dan userinfo: `SSO_TIMEOUT` detik.
+
+### 3.2 Pencocokan akun: `masuk_dari_sso(request, sub, nip, klaim)`
+
+Fungsi ini tidak bergantung pada protokol. Stub pengembangan dan adaptor SSO PU sama-sama memanggilnya.
 
 1. Cari user berdasarkan `sso_sub`. Bila ada, lanjut ke langkah 4.
 2. Bila tidak ada, cari user berdasarkan `profile__nip`. Bila ada, akun lama **ditautkan** (`sso_sub` diisi, `sumber_akun=SSO`) dan password lama tetap berlaku. Bila NIP itu sudah tertaut ke `sso_sub` lain, login ditolak.
-3. Bila belum ada sama sekali, data diambil dari e-HRM dan user baru dibuat (`buat_user_dari_ehrm`). NIP yang tidak ada di e-HRM, atau e-HRM yang tidak tersedia, membuat login ditolak.
-4. Akun nonaktif ditolak dan dicatat sebagai login gagal.
-5. Profil user lama disinkronkan dari e-HRM. Bila e-HRM tidak tersedia, kegagalan sinkron dicatat dan data terakhir tetap dipakai.
-6. `login()` dipanggil dengan backend `accounts.sso.SsoBackend`, lalu Log Sistem mencatat *"Login lewat SSO"*.
+3. Bila belum ada sama sekali, data diambil dari e-HRM dan user baru dibuat dengan peran Pegawai (`buat_user_dari_ehrm`, tanpa password). NIP yang tidak ada di e-HRM, atau e-HRM yang tidak tersedia, membuat login ditolak.
+4. Akun admin Django (`is_staff` atau `is_superuser`) **ditolak**, dan penautan di langkah 2 dibatalkan. Pedoman menyatakan SSO tidak mencakup login admin/superuser, jadi akun ini tetap masuk dengan username & password. Peran aplikasi (Admin Unor, Admin Biro PAKLN, dan lainnya) bukan admin Django, sehingga tetap boleh masuk lewat SSO.
+5. Akun nonaktif ditolak.
+6. Profil user lama disinkronkan dari e-HRM. Bila e-HRM tidak tersedia, kegagalan sinkron dicatat dan data terakhir tetap dipakai.
+7. `login()` dipanggil dengan backend `accounts.sso.SsoBackend`, lalu Log Sistem mencatat *"Login lewat SSO"*.
 
-`SsoBackend.authenticate()` selalu mengembalikan `None`. Backend ini hanya ada agar sesi user SSO dikenali (`get_user`); verifikasi identitas dilakukan oleh adaptor protokol.
+Pengguna tanpa NIP di userinfo (mis. tenaga pendukung non-ASN) ditolak sebelum langkah 1. Email tidak dipakai untuk mencocokkan akun, sehingga `email: null` tidak menimbulkan masalah.
 
-Kegagalan di langkah SSO (`SsoGagal`) ditampilkan sebagai pesan kepada pengguna dan **tidak** dihitung oleh pembatas login, karena tidak melewati `authenticate()`.
+`SsoBackend.authenticate()` selalu mengembalikan `None`. Backend ini hanya ada agar sesi user SSO dikenali (`get_user`); verifikasi identitas dilakukan oleh adaptor.
+
+### 3.3 Penolakan dan pesan
+
+Setiap penolakan mengembalikan pengguna ke `/login/` dengan pesan berikut, dan dicatat di Log Sistem (§7). Kegagalan SSO **tidak** dihitung oleh pembatas login (§6), karena tidak melewati `authenticate()`.
+
+| Kondisi | Pesan |
+|---|---|
+| `state` salah, kedaluwarsa, sudah dipakai, atau tidak ada | Sesi login SSO tidak valid atau sudah kedaluwarsa. Silakan klik "Masuk dengan SSO" lagi. |
+| Pengguna menekan Batal di SSO (`error=access_denied`) | Login SSO dibatalkan. |
+| SSO mengembalikan error lain | SSO menolak permintaan login. Silakan coba lagi atau hubungi Admin Biro PAKLN. |
+| `code` tidak valid, kedaluwarsa, atau dipakai ulang (`invalid_grant`) | Kode login SSO tidak valid, sudah kedaluwarsa, atau sudah dipakai. Silakan klik "Masuk dengan SSO" lagi. |
+| `client_id`/`client_secret` salah (`invalid_client`, HTTP 401) | Aplikasi PASPOR ditolak oleh SSO (konfigurasi client tidak cocok). Hubungi Admin Biro PAKLN. |
+| SSO tidak dapat dihubungi atau melewati `SSO_TIMEOUT` | Server SSO tidak dapat dihubungi. Coba lagi beberapa saat lagi. |
+| Respons bukan JSON, tanpa `access_token` Bearer, atau userinfo tanpa `id` | Respons SSO tidak valid. Coba lagi atau hubungi Admin Biro PAKLN. |
+| Userinfo tanpa NIP | Akun SSO Anda tidak memuat NIP, sehingga tidak dapat masuk lewat SSO. Silakan masuk dengan username dan password, atau hubungi Admin Biro PAKLN. |
+| NIP tidak terdaftar di PASPOR maupun e-HRM | NIP Anda tidak ditemukan di e-HRM. Hubungi Admin Biro PAKLN. |
+| e-HRM tidak tersedia saat membuat akun baru | Data kepegawaian tidak dapat diambil, coba lagi nanti. |
+| NIP sudah tertaut ke identitas SSO lain | Akun dengan NIP ini sudah tertaut ke identitas SSO lain. Hubungi Admin Biro PAKLN. |
+| Akun admin/superuser | Akun admin tidak dapat masuk lewat SSO. Silakan masuk dengan username dan password. |
+| Akun nonaktif | Akun Anda dinonaktifkan. Hubungi Admin Biro PAKLN. |
+
+Detail teknis (langkah, kode HTTP, kode error OAuth) ditulis sebagai `WARNING` di log teknis `accounts.sso_pu`, tanpa token, `code`, secret, atau isi respons.
+
+### 3.4 Pengujian lokal dengan SSO tiruan
+
+Tahap lokal tidak menghubungi `sso.pu.go.id`. Server SSO tiruan di `tools/sso_tiruan/` meniru keempat endpoint pedoman dengan pegawai fiktif. Cara menjalankannya bersama aplikasi demo ada di [README-nya](../../tools/sso_tiruan/README.md#mencoba-login-dari-paspor). Gunakan database demo SQLite (`settings_demo_lokal`), bukan database MySQL tim.
 
 Metode login yang dimiliki sebuah akun ditampilkan sebagai `User.metode_login_display`, misalnya "SSO + Username & Password".
 
@@ -107,7 +162,21 @@ Metode login yang dimiliki sebuah akun ditampilkan sebagai `User.metode_login_di
 
 ## 5. Logout
 
-`/logout/` (`logout_view`) memanggil `logout()` (sesi dihapus) lalu redirect ke `/login/`. Log Sistem mencatat "Logout" bila sebelumnya ada user yang login.
+`/logout/` (`logout_view`) memanggil `logout()` (sesi dihapus). Log Sistem mencatat "Logout" bila sebelumnya ada user yang login. Tombol **Keluar** di sidebar dan menu profil mengirim form POST ke `/logout/` setelah dialog konfirmasi.
+
+Sesi yang masuk lewat SSO PU (penanda `sso_pu_login`) juga harus keluar dari SSO. Pedoman membuka halaman logout SSO di popup, yang setelah dikonfirmasi mengirim `postMessage("SSOWindowClose")` ke jendela pembuka.
+
+| Sesi dan keadaan | Perilaku tombol Keluar |
+|---|---|
+| Login username & password | Sesi berakhir, kembali ke `/login/` |
+| Login SSO, popup terbuka | Popup `SSO_BASE_URL/connect/logout?post_logout_redirect_uri=...` dibuka. Setelah pengguna mengonfirmasi di popup dan pesan `SSOWindowClose` diterima, form dikirim dengan `sso_selesai=1`: sesi berakhir, kembali ke `/login/` |
+| Login SSO, Batal di popup atau popup ditutup | Tidak ada pesan, logout dibatalkan. Pengguna tetap masuk di PASPOR dan SSO |
+| Login SSO, popup diblokir atau JavaScript mati | Form dikirim biasa: sesi PASPOR berakhir lebih dulu, lalu jendela dialihkan ke halaman logout SSO. Setelah dikonfirmasi, SSO kembali ke `SSO_POST_LOGOUT_REDIRECT_URI` |
+
+- **Data logout:** `accounts.context_processors.logout_sso` menaruh `{"url", "origin"}` di `<script id="data-logout-sso" type="application/json">` pada `base.html`, hanya untuk sesi SSO.
+- **Pemeriksaan pesan:** pesan diterima hanya bila `event.origin` sama dengan origin `SSO_BASE_URL`, `event.source` adalah popup yang dibuka PASPOR, dan isinya tepat `"SSOWindowClose"`.
+- **COOP:** saat `SSO_ENABLED=True`, header `Cross-Origin-Opener-Policy` menjadi `same-origin-allow-popups` (bawaan Django `same-origin`). Dengan `same-origin`, popup lintas situs terputus dari jendela PASPOR sehingga pesan tidak pernah sampai, dan pengguna tetap login di PASPOR walaupun sudah keluar dari SSO. `same-origin-allow-popups` tetap mengisolasi PASPOR dari jendela yang membukanya.
+- Bila `SSO_ENABLED` dimatikan saat sesi SSO masih aktif, logout hanya mengakhiri sesi PASPOR.
 
 ---
 
@@ -204,6 +273,8 @@ Receiver ada di `logs/signals.py` dan `accounts/pembatas_login.py`:
 | Blokir IP + username | `auth.login_failed` | "Username diblokir sementara 10 menit dari IP ini setelah 5 kali login gagal" |
 | Blokir IP | `auth.login_failed` | "IP diblokir sementara 10 menit setelah 20 kali login gagal" |
 | SSO ditolak (akun nonaktif) | `auth.login_failed` | "Login SSO ditolak: akun nonaktif" |
+| SSO ditolak (akun admin/superuser) | `auth.login_failed` | "Login SSO ditolak: akun admin/superuser" |
+| SSO gagal (penolakan lain di §3.3) | `auth.login_failed` | "Login SSO gagal: <pesan yang ditampilkan>"; tanpa username, karena akunnya belum tentu diketahui |
 | Ganti peran | `akun.ganti_peran` | "Ganti peran: X → Y" |
 | Logout | `auth.logout` | "Logout" |
 
@@ -232,21 +303,47 @@ Variabel ini ada di `paspor_project/settings.py` dan dapat diatur lewat `.env`; 
 | `SSO_PKCE` | `False` | Kirim PKCE (`code_challenge`); aktifkan bila didukung SSO PU |
 | `DJANGO_BEHIND_HTTPS_PROXY` | `False` | Cookie sesi & CSRF hanya lewat HTTPS (`*_COOKIE_SECURE`) |
 
+Bila `SSO_ENABLED=True`, `manage.py check` memeriksa konfigurasi SSO (`accounts/checks.py`): `accounts.E001` bila ada variabel wajib (`SSO_BASE_URL`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_REDIRECT_URI`, `SSO_POST_LOGOUT_REDIRECT_URI`) yang kosong, `accounts.E002` bila sebuah URL tidak lengkap, dan `accounts.W001` bila memakai `http` selain ke localhost. Pesannya hanya menyebut nama variabel, tidak pernah nilainya. Header COOP juga mengikuti `SSO_ENABLED` (§5).
+
 Untuk pengembangan dengan LocMem, peringatan *system check* django-ratelimit (`E003`, `W001`) dibungkam. Untuk Redis, hanya `W001` yang dibungkam: backend Redis bawaan Django mendukung `incr` atomik, tetapi tidak tercantum di daftar resmi django-ratelimit.
 
 ## 9. Pengujian
 
 ```bash
 python manage.py test accounts.tests.test_pembatas_login   # pembatas login
-python manage.py test accounts.tests.test_sso              # alur SSO
+python manage.py test accounts.tests.test_sso              # alur inti SSO & stub
+python manage.py test accounts.tests.test_sso_pu           # login & logout SSO PU melawan server SSO tiruan
+python manage.py test accounts.tests.test_sso_tiruan       # perilaku server SSO tiruan
+python manage.py test accounts.tests.test_sso_konfigurasi  # pemeriksaan konfigurasi SSO
 python manage.py test accounts.tests.test_peran            # role ganda & peran aktif
 ```
+
+Test SSO PU menyalakan server SSO tiruan di port acak pada `127.0.0.1`, tanpa jaringan luar. Test-nya juga memastikan token, secret, `code`, dan field sensitif userinfo tidak masuk ke log, database, maupun sesi.
 
 Test pembatas login memakai cache LocMem tersendiri (`override_settings(CACHES=...)`) dan membersihkannya di setiap test, sehingga tidak bergantung pada Redis.
 
 ## 10. Catatan & pengembangan lanjutan
 
-- **Adaptor SSO** (OIDC/SAML/CAS) belum ada dan menunggu keputusan protokol (Q1).
+- **SSO PU** baru diuji dengan server SSO tiruan. Sebelum memakai `sso.pu.go.id`: daftarkan client (RedirectUri dan PostLogoutRedirectUri) ke Pusdatin, isi `SSO_*` di `.env` produksi dengan alamat HTTPS, lalu jawab pertanyaan di §10.1.
+- **Access log** (`runserver`, Gunicorn `accesslog`, reverse proxy) mencatat URL callback lengkap, termasuk `code`. Risikonya kecil karena `code` hanya berlaku sekali, singkat, dan butuh `client_secret`. Perlu diputuskan apakah access log produksi perlu disamarkan.
+- **Refresh token** tidak dipakai, karena token tidak disimpan. Sesi PASPOR berjalan sendiri setelah login.
 - Pembatas hanya melindungi **halaman login**. Form lain yang memeriksa password, misalnya ganti password di Profil, hanya bisa diakses user yang sudah login dan tidak dihitung.
 - `/logout/` menerima GET. Pertimbangkan menjadikannya POST saja untuk mencegah logout paksa lewat tautan (CSRF logout).
 - Sesi memakai pengaturan bawaan Django: masa berlaku cookie sesi 2 minggu, dan sesi tidak berakhir saat browser ditutup. Sesuaikan `SESSION_COOKIE_AGE` / `SESSION_EXPIRE_AT_BROWSER_CLOSE` bila kebijakan keamanan mensyaratkan batas sesi.
+
+### 10.1 Pertanyaan untuk Pusdatin
+
+Hal-hal yang belum jelas di Pedoman Teknis SSO PU v1.0, atau yang perlu dipastikan sebelum memakai `sso.pu.go.id`. Nilai yang dipakai saat ini ditulis di kolom terakhir.
+
+| # | Pertanyaan | Dipakai saat ini |
+|---|---|---|
+| 1 | Scope: tabel pedoman hanya menulis `offline_access`, tetapi contoh URL menulis `email profile roles offline_access`. Mana yang benar? | `SSO_SCOPES=email profile roles offline_access` |
+| 2 | Userinfo: teks menyebut GET, diagram menyebut POST. | GET dengan `Authorization: Bearer` |
+| 3 | Apakah `state` dikembalikan apa adanya di callback? Apakah PKCE (S256) didukung? | `state` selalu dikirim; PKCE mati (`SSO_PKCE=False`) |
+| 4 | Apakah `id` di userinfo tetap (tidak berubah) dan unik per pegawai? | Dipakai sebagai `User.sso_sub` |
+| 5 | Apa pengenal untuk pegawai non-ASN yang tidak punya NIP? | Ditolak, diminta login dengan username & password |
+| 6 | Format error endpoint token: apakah memakai kode OAuth standar (`invalid_grant`, `invalid_client`)? | Diasumsikan standar |
+| 7 | Bila halaman logout dibuka tanpa popup, apakah SSO kembali ke `post_logout_redirect_uri`? | Dipakai saat popup diblokir |
+| 8 | Apakah halaman logout `sso.pu.go.id` mengirim header COOP yang memutus `window.opener`? Ke origin mana `postMessage` dikirim? | Diasumsikan tidak memutus; dikirim ke origin PASPOR |
+| 9 | Apakah `http://localhost` / `http://127.0.0.1` boleh didaftarkan sebagai RedirectUri, dan apakah tersedia server SSO khusus pengujian? | Belum didaftarkan; pengujian memakai server SSO tiruan |
+| 10 | Refresh token disebut berlaku 30 menit, tetapi cara memperbaruinya tidak dijelaskan. Apakah aplikasi wajib memakainya? | Tidak dipakai |

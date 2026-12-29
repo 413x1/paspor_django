@@ -323,9 +323,9 @@ email, dan nomor HP dari `User`, juga sebagai baca-saja.
 
 ### 9.1 SSO
 
-> **Belum diputuskan** (Q1): protokol, penyedia, dan klaim yang tersedia. Rancangan di
-> bawah ini adalah asumsi kerja, dan kodenya dibuat dengan batas antarmuka yang jelas
-> agar mudah disesuaikan.
+> **Q1 sudah terjawab:** SSO Kementerian PU memakai OAuth 2.0 Authorization Code (Pedoman
+> Teknis SSO PU v1.0), bukan OIDC. Implementasinya dijelaskan di MEKANISME_LOGIN.MD §3. Asumsi
+> kerja di bawah ini dipertahankan sebagai catatan rancangan awal.
 
 - Asumsi kerja: **OpenID Connect** (Authorization Code + PKCE). Kandidat library:
   `mozilla-django-oidc` atau `authlib`. Bila ternyata SAML, kandidatnya `djangosaml2`;
@@ -510,7 +510,7 @@ tersedia). Adaptor protokol di Fase 5 menunggu jawaban Q1, tetapi alur di belaka
 
 | No | Pertanyaan | Status | Keputusan |
 |---|---|---|---|
-| Q1 | Protokol dan penyedia SSO apa yang dipakai (OIDC/Keycloak, SAML, CAS)? Klaim apa yang tersedia (NIP?) | **Terbuka** | Belum ada jawaban. Dikerjakan dengan asumsi OIDC dan alur `masuk_dari_sso` yang tidak bergantung pada protokol (§9.1). |
+| Q1 | Protokol dan penyedia SSO apa yang dipakai (OIDC/Keycloak, SAML, CAS)? Klaim apa yang tersedia (NIP?) | **Terjawab** | SSO Kementerian PU (`sso.pu.go.id`), OAuth 2.0 Authorization Code sesuai *Pedoman Teknis SSO PU v1.0*; NIP tersedia di userinfo. Adaptor: `accounts/sso_pu.py` (MEKANISME_LOGIN.MD §3). Hal yang belum jelas di pedoman: MEKANISME_LOGIN.MD §10.1. |
 | Q2 | Spesifikasi API e-HRM? Apakah e-HRM menyediakan email & nomor HP? | Sebagian | e-HRM **menyediakan** email & nomor HP. Perubahan nomor HP (dan email) pegawai/admin lain hanya oleh Admin Biro PAKLN. Endpoint & autentikasi API masih menunggu spesifikasi. |
 | Q3 | Apa saja yang boleh diubah Admin Biro PAKLN di profilnya sendiri? | Diputuskan | **Username, password, email, dan nomor HP.** Konsisten dengan wewenang Admin Biro PAKLN mengubah email & nomor HP (AB-16, AB-17). Perluasan lain (misalnya nama) dibahas belakangan. |
 | Q4 | Apakah perubahan email/nomor HP perlu verifikasi OTP? | Diputuskan | **Tidak.** Email & nomor HP hanya diubah Admin Biro PAKLN, sehingga Edit Profil pengguna hanya berisi **username & password**. |

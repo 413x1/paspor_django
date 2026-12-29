@@ -1,8 +1,8 @@
 """
 Login SSO — alur inti yang TIDAK bergantung pada protokol
-(IMPROVEMENT_PLAN_19102026.MD §4 & §9.1). Adaptor protokol (OIDC/SAML/CAS,
-menunggu Q1) cukup memvalidasi respons penyedia lalu memanggil
-`masuk_dari_sso(request, sub=..., nip=..., klaim=...)`.
+(IMPROVEMENT_PLAN_19102026.MD §4 & §9.1). Adaptor protokol SSO PU (`accounts/sso_pu.py`,
+OAuth 2.0 Authorization Code) dan stub pengembangan memvalidasi identitas lalu memanggil
+`masuk_dari_sso(request, sub=..., nip=..., klaim=...)`. Lihat MEKANISME_LOGIN.MD §3.
 """
 
 import logging
