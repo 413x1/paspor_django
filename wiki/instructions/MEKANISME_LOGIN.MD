@@ -223,7 +223,13 @@ Variabel ini ada di `paspor_project/settings.py` dan dapat diatur lewat `.env`; 
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | — | Koneksi Redis (dipakai bersama Celery) |
 | `ACTIVITY_LOG_TRUST_PROXY` | `False` | Percayai `X-Forwarded-For` untuk IP klien |
 | `SSO_ENABLED` | `False` | Aktifkan login SSO |
-| `SSO_PROTOCOL`, `SSO_ISSUER_URL`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_NIP_CLAIM`, `SSO_SCOPES` | — | Parameter adaptor SSO (belum dipakai, menunggu Q1) |
+| `SSO_BASE_URL` | — | Alamat server SSO PU, tanpa garis miring di akhir (mis. `https://sso.pu.go.id`). Tahap lokal: server SSO tiruan |
+| `SSO_CLIENT_ID` / `SSO_CLIENT_SECRET` | — | Kredensial aplikasi di SSO PU. Secret **hanya** lewat environment/`.env` |
+| `SSO_REDIRECT_URI` | — | URL callback login; harus sama persis dengan yang didaftarkan di SSO PU |
+| `SSO_POST_LOGOUT_REDIRECT_URI` | — | Tujuan setelah logout dari SSO; harus sama dengan yang didaftarkan |
+| `SSO_SCOPES` | `email profile roles offline_access` | Scope permintaan login (contoh di Pedoman Teknis SSO PU v1.0) |
+| `SSO_TIMEOUT` | `10` | Batas waktu (detik) permintaan token & userinfo |
+| `SSO_PKCE` | `False` | Kirim PKCE (`code_challenge`); aktifkan bila didukung SSO PU |
 | `DJANGO_BEHIND_HTTPS_PROXY` | `False` | Cookie sesi & CSRF hanya lewat HTTPS (`*_COOKIE_SECURE`) |
 
 Untuk pengembangan dengan LocMem, peringatan *system check* django-ratelimit (`E003`, `W001`) dibungkam. Untuk Redis, hanya `W001` yang dibungkam: backend Redis bawaan Django mendukung `incr` atomik, tetapi tidak tercantum di daftar resmi django-ratelimit.

@@ -7,4 +7,4 @@ class AccountsConfig(AppConfig):
     verbose_name = "Akun & Profil Pegawai"
 
     def ready(self):
-        from . import signals  # noqa: F401  (signal kompatibilitas PeranUser)
+        from . import checks, signals  # noqa: F401  (pemeriksaan konfigurasi SSO; signal kompatibilitas PeranUser)
