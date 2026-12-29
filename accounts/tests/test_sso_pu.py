@@ -1,7 +1,9 @@
 """Login SSO PU (Tahap 3): adaptor `accounts/sso_pu.py` diuji ujung ke ujung melawan server SSO tiruan
 (tools/sso_tiruan/) yang dinyalakan di port acak pada 127.0.0.1. Tanpa jaringan luar."""
 
+import json
 import logging
+import re
 import socket
 import threading
 import time
@@ -263,6 +265,48 @@ class LoginDitolakTests(_SsoPuBase):
         self.assertDitolak(self.callback({"error": "access_denied", "state": state}), sso_pu.PESAN_DIBATALKAN)
         state = self.mulai()["state"]
         self.assertDitolak(self.callback({"error": "server_error", "state": state}), sso_pu.PESAN_DITOLAK_SSO)
+
+
+class LogoutSsoTests(_SsoPuBase):
+    def url_logout_sso(self):
+        return f"{self.basis}/connect/logout?{urlencode({'post_logout_redirect_uri': LOGOUT})}"
+
+    def data_halaman(self):
+        """Isi <script id="data-logout-sso"> di halaman beranda, atau None."""
+        resp = self.client.get(reverse("home"), follow=True)
+        self.assertEqual(resp.status_code, 200)
+        cocok = re.search(r'<script id="data-logout-sso" type="application/json">(.*?)</script>', resp.content.decode())
+        return json.loads(cocok.group(1)) if cocok else None
+
+    def test_halaman_memuat_alamat_logout_sso_untuk_sesi_sso(self):
+        self.login_sso("99901")
+        self.assertEqual(self.data_halaman(), {"url": self.url_logout_sso(), "origin": self.basis})
+
+    def test_sesi_login_password_tidak_memuat_logout_sso(self):
+        self.client.post(reverse("login"), {"username": "pegawai.setjen1", "password": "Lama-Rahasia#1"})
+        self.assertIsNone(self.data_halaman())
+        self.assertRedirects(self.client.post(reverse("logout")), reverse("login"), fetch_redirect_response=False)
+
+    def test_tanpa_popup_sesi_berakhir_lalu_dialihkan_ke_logout_sso(self):
+        self.login_sso("99901")
+        resp = self.client.post(reverse("logout"))
+        self.assertRedirects(resp, self.url_logout_sso(), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertTrue(ActivityLog.objects.filter(aktivitas=ActivityLog.Aktivitas.LOGOUT, user=self.dewi).exists())
+        with PEMBUKA.open(resp["Location"], timeout=5) as halaman:  # post_logout_redirect_uri diterima SSO
+            self.assertEqual(halaman.status, 200)
+
+    def test_setelah_popup_sso_selesai_kembali_ke_login(self):
+        self.login_sso("99901")
+        resp = self.client.post(reverse("logout"), {"sso_selesai": "1"})
+        self.assertRedirects(resp, reverse("login"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_logout_saat_sso_dimatikan_tidak_ke_sso(self):
+        self.login_sso("99901")
+        with override_settings(SSO_ENABLED=False):
+            resp = self.client.post(reverse("logout"))
+        self.assertRedirects(resp, reverse("login"), fetch_redirect_response=False)
 
 
 class DataSensitifTests(_SsoPuBase):

@@ -55,7 +55,15 @@ def login_view(request):
 
 
 def logout_view(request):
+    """Akhiri sesi aplikasi. Sesi yang masuk lewat SSO PU juga perlu keluar dari SSO:
+    - lewat popup (base.html): popup logout SSO mengirim "SSOWindowClose", lalu form ini dikirim
+      dengan `sso_selesai=1` sehingga cukup kembali ke halaman login;
+    - tanpa JavaScript atau popup diblokir: setelah sesi lokal berakhir, jendela ini dialihkan ke
+      halaman logout SSO, yang lalu kembali ke SSO_POST_LOGOUT_REDIRECT_URI."""
+    data_sso = sso_pu.logout_sso(request)  # dibaca sebelum logout() mengosongkan sesi
     logout(request)
+    if data_sso and request.POST.get("sso_selesai") != "1":
+        return redirect(data_sso["url"])
     return redirect("login")
 
 

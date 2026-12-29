@@ -5,6 +5,7 @@ Adaptor login SSO Kementerian PU: OAuth 2.0 Authorization Code (Pedoman Teknis S
     selesaikan(request)   -> cocokkan state, tukar code di /connect/token (dari server), ambil
                              /connect/userinfo, lalu serahkan `id` dan `nip` ke alur inti
                              `sso.masuk_dari_sso` (cari/tautkan/buat akun, login, Log Sistem).
+    logout_sso(request)   -> {"url", "origin"} halaman logout SSO bila sesi ini masuk lewat SSO PU.
 
 Token dan respons userinfo hanya hidup di dalam fungsi ini: tidak disimpan di sesi, database,
 maupun log. Hanya `id` (menjadi `User.sso_sub`) dan `nip` yang dipakai. Semua kegagalan menjadi
@@ -21,7 +22,7 @@ import secrets
 import time
 import urllib.error
 import urllib.request
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from django.conf import settings
 
@@ -49,6 +50,19 @@ PESAN_TANPA_NIP = (
 
 def _url(path):
     return f"{settings.SSO_BASE_URL}{path}"
+
+
+def logout_sso(request):
+    """Data logout SSO untuk sesi yang masuk lewat SSO PU, selain itu None.
+
+    `url`   : /connect/logout?post_logout_redirect_uri=... (dibuka di popup, atau dialihkan langsung)
+    `origin`: asal server SSO; pesan "SSOWindowClose" hanya diterima dari asal ini.
+    """
+    if not (settings.SSO_ENABLED and request.session.get(SESI_LOGIN_SSO_PU)):
+        return None
+    bagian = urlsplit(settings.SSO_BASE_URL)
+    parameter = urlencode({"post_logout_redirect_uri": settings.SSO_POST_LOGOUT_REDIRECT_URI})
+    return {"url": f"{_url('/connect/logout')}?{parameter}", "origin": f"{bagian.scheme}://{bagian.netloc}"}
 
 
 def _challenge(verifier):

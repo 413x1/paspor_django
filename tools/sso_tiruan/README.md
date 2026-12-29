@@ -75,6 +75,8 @@ SSO_ENABLED=True DJANGO_SETTINGS_MODULE=settings_demo_lokal ./venv/Scripts/pytho
 
 Buka `http://127.0.0.1:8023/login/`, klik **Masuk dengan SSO**, lalu pilih pegawai fiktif. Login pertama menautkan akun lewat NIP (`pegawai.setjen1` dan `setjen2` menjadi akun SSO), dan memilih Citra membuat akun baru. Kedua perubahan itu tersimpan di database demo.
 
+Untuk keluar, klik **Keluar** di PASPOR. Halaman logout SSO terbuka di popup; setelah Anda mengonfirmasi di sana, popup tertutup dan sesi PASPOR berakhir. Bila popup diblokir browser, sesi PASPOR diakhiri lebih dulu, lalu jendela yang sama dialihkan ke halaman logout SSO.
+
 ## Pengujian
 
 Perilaku server ini diuji oleh `accounts/tests/test_sso_tiruan.py`. Tes menyalakan server di port acak pada `127.0.0.1`.
