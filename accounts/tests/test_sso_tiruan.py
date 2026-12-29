@@ -15,7 +15,8 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from django.test import SimpleTestCase
 
 from tools.sso_tiruan.server import (
-    UMUR_CODE, Konfigurasi, KonfigurasiKurang, ServerTiruan, muat_konfigurasi, muat_pegawai,
+    HOST_IPV6, UMUR_CODE, Konfigurasi, KonfigurasiKurang, ServerTiruan, buat_pendamping_ipv6, muat_konfigurasi,
+    muat_pegawai,
 )
 
 CLIENT_ID = "PasporUji"
@@ -219,6 +220,28 @@ class UserinfoTests(_ServerBase):
                 status, h, isi = self.minta("GET", "/connect/userinfo", header=header)
                 self.assertEqual((status, json.loads(isi)["error"]), (401, "invalid_token"))
                 self.assertIn("Bearer", h["WWW-Authenticate"])
+
+
+class PendampingIpv6Tests(_ServerBase):
+    def test_pendamping_ipv6_hanya_loopback_dan_berbagi_code_dengan_server_utama(self):
+        pendamping = buat_pendamping_ipv6(self.server, cetak_log=False)
+        if pendamping is None:
+            self.skipTest("IPv6 tidak tersedia di mesin ini")
+        try:
+            self.assertEqual(pendamping.server_address[0], HOST_IPV6)
+            self.assertEqual(pendamping.server_address[1], self.server.server_address[1])
+            self.assertIs(pendamping.simpan, self.server.simpan)
+            code = self.dapat_code()  # diterbitkan lewat 127.0.0.1
+            basis, self.basis = self.basis, f"http://[{HOST_IPV6}]:{pendamping.server_address[1]}"
+            try:
+                status, _, isi = self.tukar(code)  # ditukar lewat ::1
+            finally:
+                self.basis = basis
+            self.assertEqual(status, 200)
+            self.assertIn("access_token", isi)
+        finally:
+            pendamping.shutdown()
+            pendamping.server_close()
 
 
 class LogoutTests(_ServerBase):

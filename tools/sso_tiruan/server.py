@@ -23,6 +23,7 @@ import html
 import json
 import os
 import secrets
+import socket
 import sys
 import threading
 import time
@@ -35,6 +36,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 FOLDER = Path(__file__).resolve().parent
 PROYEK = FOLDER.parents[1]
 HOST = "127.0.0.1"
+HOST_IPV6 = "::1"        # loopback IPv6: Windows mencoba ::1 lebih dulu untuk "localhost"
 PORT_BAWAAN = 9000
 UMUR_CODE = 60            # detik
 UMUR_TOKEN = 3600         # detik, sama dengan contoh expires_in di pedoman
@@ -511,6 +513,29 @@ class ServerTiruan(ThreadingHTTPServer):
         return f"http://localhost:{self.server_address[1]}"  # nama host yang dipakai browser & aplikasi
 
 
+class ServerTiruanIpv6(ServerTiruan):
+    """Pendamping di ::1 dengan port dan penyimpanan yang sama. Tanpa ini, klien Python di Windows
+    menunggu sekitar 2 detik per permintaan ke "localhost" (mencoba ::1 dulu, lalu 127.0.0.1)."""
+
+    address_family = socket.AF_INET6
+
+    def __init__(self, utama, cetak_log=True):
+        ThreadingHTTPServer.__init__(self, (HOST_IPV6, utama.server_address[1]), Penangan)
+        self.konfigurasi = utama.konfigurasi
+        self.simpan = utama.simpan
+        self.cetak_log = cetak_log
+
+
+def buat_pendamping_ipv6(utama, cetak_log=True):
+    """ServerTiruanIpv6 yang sudah berjalan di utas terpisah, atau None bila IPv6 tidak tersedia."""
+    try:
+        pendamping = ServerTiruanIpv6(utama, cetak_log)
+    except OSError:
+        return None
+    threading.Thread(target=pendamping.serve_forever, daemon=True).start()
+    return pendamping
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Server SSO tiruan (lokal, data fiktif).")
     parser.add_argument("--port", type=int, default=int(os.environ.get("SSO_TIRUAN_PORT", PORT_BAWAAN)))
@@ -521,8 +546,10 @@ def main(argv=None):
         print(f"Server SSO tiruan tidak dijalankan. {exc}", file=sys.stderr)
         return 2
     server = ServerTiruan(konfigurasi, port=args.port)
+    pendamping = buat_pendamping_ipv6(server)
     sys.stdout.reconfigure(line_buffering=True)  # pesan langsung tampil walau output dialihkan ke berkas
     print(f"Server SSO tiruan berjalan di {server.alamat} (Ctrl+C untuk berhenti)")
+    print(f"  mendengarkan   : {HOST}{' dan [' + HOST_IPV6 + ']' if pendamping else ''} (hanya loopback)")
     print(f"  client_id      : {konfigurasi.client_id}")
     print("  client_secret  : terisi (tidak ditampilkan)")
     print(f"  redirect_uri   : {', '.join(konfigurasi.redirect_uris)}")
@@ -533,6 +560,9 @@ def main(argv=None):
     except KeyboardInterrupt:
         print("\nServer SSO tiruan dihentikan.")
     finally:
+        if pendamping:
+            pendamping.shutdown()
+            pendamping.server_close()
         server.server_close()
     return 0
 
