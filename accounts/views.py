@@ -10,7 +10,7 @@ from logs.models import ActivityLog
 from logs.utils import record_activity
 from paspor.integrasi import ehrm
 
-from . import pembatas_login, sso
+from . import checks, pembatas_login, sso, sso_pu
 from .middleware import SESSION_KEY
 from .models import User
 
@@ -60,16 +60,36 @@ def logout_view(request):
 
 
 def sso_login(request):
-    """`/login/sso/` — adaptor protokol SSO (menunggu Q1), atau stub pilih-NIP
-    saat `DEBUG=True` dan `SSO_ENABLED=False`."""
+    """`/login/sso/` — mengarahkan ke halaman login SSO PU (`accounts.sso_pu`), atau stub
+    pilih-NIP saat `DEBUG=True` dan `SSO_ENABLED=False`."""
     if settings.SSO_ENABLED:
-        # Adaptor protokol belum diimplementasikan (Q1 terbuka): lihat
-        # SSO_PROFIL_ROLE_GANDA_IMPLEMENTATION_PLAN.MD §7.4.
-        messages.error(request, "Login SSO belum tersedia. Silakan masuk dengan username & password.")
-        return redirect("login")
+        if request.user.is_authenticated:
+            return redirect("home")
+        if any(not getattr(settings, nama, "") for nama in checks.WAJIB):
+            messages.error(request, "Login SSO belum dikonfigurasi. Silakan masuk dengan username & password.")
+            return redirect("login")
+        return redirect(sso_pu.mulai(request))
     if not settings.DEBUG:
         raise Http404
     return sso_stub(request)
+
+
+def sso_callback(request):
+    """`/login/sso/callback/` — `redirect_uri` yang didaftarkan di SSO PU. Kegagalan ditampilkan
+    di halaman login dan dicatat di Log Sistem (tanpa token maupun isi respons SSO)."""
+    if not settings.SSO_ENABLED:
+        raise Http404
+    try:
+        sso_pu.selesaikan(request)
+    except sso.SsoGagal as exc:
+        if not exc.dicatat:
+            record_activity(
+                request, ActivityLog.Aktivitas.LOGIN_GAGAL, f"Login SSO gagal: {exc}",
+                status=ActivityLog.Status.GAGAL,
+            )
+        messages.error(request, str(exc))
+        return redirect("login")
+    return redirect("home")
 
 
 def sso_stub(request):

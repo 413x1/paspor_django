@@ -3,7 +3,7 @@
 Server kecil yang meniru SSO Kementerian PU (OAuth 2.0 Authorization Code, Pedoman Teknis SSO PU v1.0)
 untuk menguji login SSO PASPOR di komputer sendiri.
 
-- **Hanya localhost.** Server hanya mendengarkan `127.0.0.1` dan tidak pernah menghubungi `sso.pu.go.id`.
+- **Hanya localhost.** Server hanya mendengarkan alamat loopback `127.0.0.1` dan `::1` (bila tersedia), dan tidak pernah menghubungi `sso.pu.go.id`. Alamat `::1` dibutuhkan karena di Windows klien Python mencoba IPv6 lebih dulu untuk `localhost`; tanpanya setiap permintaan tertunda sekitar 2 detik.
 - **Hanya data fiktif.** Daftar pegawai ada di [pegawai_fiktif.json](pegawai_fiktif.json). Jangan isi dengan data pegawai asli.
 - **Tanpa dependensi.** Hanya pustaka standar Python.
 - Code, token, dan sesi disimpan di memori, jadi semuanya hilang saat server dimatikan.
@@ -60,6 +60,20 @@ python tools/sso_tiruan/server.py --port 9000                   # umum
 Buka `http://localhost:9000/` untuk melihat status. Hentikan dengan `Ctrl+C`.
 
 Bila variabel wajib belum diisi, server tidak berjalan dan menyebutkan nama variabel yang kurang. Nilai secret tidak pernah ditampilkan.
+
+## Mencoba login dari PASPOR
+
+Pakai database demo SQLite (`settings_demo_lokal`), jangan database MySQL tim. Di `.env`, biarkan `SSO_ENABLED=False` dan isi variabel `SSO_*` lainnya sesuai `.env.example`. Aktifkan SSO hanya saat menjalankan demo:
+
+```bash
+# terminal 1: server SSO tiruan
+./venv/Scripts/python.exe tools/sso_tiruan/server.py
+
+# terminal 2: aplikasi demo
+SSO_ENABLED=True DJANGO_SETTINGS_MODULE=settings_demo_lokal ./venv/Scripts/python.exe manage.py runserver 127.0.0.1:8023
+```
+
+Buka `http://127.0.0.1:8023/login/`, klik **Masuk dengan SSO**, lalu pilih pegawai fiktif. Login pertama menautkan akun lewat NIP (`pegawai.setjen1` dan `setjen2` menjadi akun SSO), dan memilih Citra membuat akun baru. Kedua perubahan itu tersimpan di database demo.
 
 ## Pengujian
 
