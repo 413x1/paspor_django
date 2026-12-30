@@ -1,8 +1,8 @@
 """
 Login SSO — alur inti yang TIDAK bergantung pada protokol
-(IMPROVEMENT_PLAN_19102026.MD §4 & §9.1). Adaptor protokol (OIDC/SAML/CAS,
-menunggu Q1) cukup memvalidasi respons penyedia lalu memanggil
-`masuk_dari_sso(request, sub=..., nip=..., klaim=...)`.
+(IMPROVEMENT_PLAN_19102026.MD §4 & §9.1). Adaptor protokol SSO PU (`accounts/sso_pu.py`,
+OAuth 2.0 Authorization Code) dan stub pengembangan memvalidasi identitas lalu memanggil
+`masuk_dari_sso(request, sub=..., nip=..., klaim=...)`. Lihat MEKANISME_LOGIN.MD §3.
 """
 
 import logging
@@ -24,7 +24,12 @@ BACKEND = "accounts.sso.SsoBackend"
 
 
 class SsoGagal(Exception):
-    """Login SSO ditolak. Pesannya aman untuk ditampilkan ke pengguna."""
+    """Login SSO ditolak. Pesannya aman untuk ditampilkan ke pengguna. `dicatat=True` bila
+    kegagalan sudah ditulis ke Log Sistem (pemanggil tidak perlu mencatat ulang)."""
+
+    def __init__(self, pesan, *, dicatat=False):
+        super().__init__(pesan)
+        self.dicatat = dicatat
 
 
 class SsoBackend(BaseBackend):
@@ -73,7 +78,9 @@ def masuk_dari_sso(request, *, sub: str, nip: str, klaim: dict) -> User:
     2. User by profile__nip=nip → ada: tautkan (sso_sub=sub, sumber_akun=SSO).
     3. Tidak ada: data = ehrm.ambil_pegawai(nip); None/EhrmTidakTersedia → SsoGagal;
        user = buat_user_dari_ehrm(data, sso_sub=sub).
-    4. user.is_active False → SsoGagal("Akun dinonaktifkan").
+    4. user.is_active False → SsoGagal("Akun dinonaktifkan"). Akun admin Django (is_staff/
+       is_superuser) → SsoGagal; penautan langkah 2 dibatalkan (Pedoman SSO PU: SSO tidak
+       mencakup login admin/superuser).
     5. Sinkron e-HRM (user lama: tangkap EhrmTidakTersedia → log, lanjut).
     6. login(request, user, backend=SsoBackend); log auth.login_sso.
     """
@@ -84,13 +91,25 @@ def masuk_dari_sso(request, *, sub: str, nip: str, klaim: dict) -> User:
 
     with transaction.atomic():
         user, baru = _cari_atau_buat(sub, nip)
+        akun_admin = user.is_staff or user.is_superuser
+        if akun_admin:
+            transaction.set_rollback(True)  # jangan tautkan akun admin ke identitas SSO
+
+    if akun_admin:
+        record_activity(
+            request, ActivityLog.Aktivitas.LOGIN_GAGAL, "Login SSO ditolak: akun admin/superuser",
+            status=ActivityLog.Status.GAGAL, username=user.username,
+        )
+        raise SsoGagal(
+            "Akun admin tidak dapat masuk lewat SSO. Silakan masuk dengan username dan password.", dicatat=True,
+        )
 
     if not user.is_active:
         record_activity(
             request, ActivityLog.Aktivitas.LOGIN_GAGAL, "Login SSO ditolak: akun nonaktif",
             status=ActivityLog.Status.GAGAL, username=user.username,
         )
-        raise SsoGagal("Akun Anda dinonaktifkan. Hubungi Admin Biro PAKLN.")
+        raise SsoGagal("Akun Anda dinonaktifkan. Hubungi Admin Biro PAKLN.", dicatat=True)
 
     if not baru:
         nip_sinkron = nip or getattr(getattr(user, "profile", None), "nip", "")

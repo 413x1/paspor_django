@@ -12,6 +12,10 @@ urlpatterns = [
     path("login/", account_views.login_view, name="login"),
     path("logout/", account_views.logout_view, name="logout"),
     path("login/sso/", account_views.sso_login, name="sso_login"),
+    # Harus sama persis (tanpa "/" di akhir) dengan SSO_REDIRECT_URI dan
+    # SSO_POST_LOGOUT_REDIRECT_URI yang terdaftar di SSO PU.
+    path("auth/callback/sso", account_views.sso_callback, name="sso_callback"),
+    path("auth/callback/sso/logout", account_views.sso_logout_callback, name="sso_logout_callback"),
     path("akun/peran/", account_views.ganti_peran, name="ganti_peran"),
 
     # Role-based sections (namespaced, sesuai 3 role pada mockup)

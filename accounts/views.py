@@ -10,7 +10,7 @@ from logs.models import ActivityLog
 from logs.utils import record_activity
 from paspor.integrasi import ehrm
 
-from . import pembatas_login, sso
+from . import checks, pembatas_login, sso, sso_pu
 from .middleware import SESSION_KEY
 from .models import User
 
@@ -55,21 +55,58 @@ def login_view(request):
 
 
 def logout_view(request):
+    """Akhiri sesi aplikasi. Sesi yang masuk lewat SSO PU juga perlu keluar dari SSO:
+    - lewat popup (base.html): popup logout SSO mengirim "SSOWindowClose", lalu form ini dikirim
+      dengan `sso_selesai=1` sehingga cukup kembali ke halaman login;
+    - tanpa JavaScript atau popup diblokir: setelah sesi lokal berakhir, jendela ini dialihkan ke
+      halaman logout SSO, yang lalu kembali ke SSO_POST_LOGOUT_REDIRECT_URI."""
+    data_sso = sso_pu.logout_sso(request)  # dibaca sebelum logout() mengosongkan sesi
     logout(request)
+    if data_sso and request.POST.get("sso_selesai") != "1":
+        return redirect(data_sso["url"])
     return redirect("login")
 
 
 def sso_login(request):
-    """`/login/sso/` — adaptor protokol SSO (menunggu Q1), atau stub pilih-NIP
-    saat `DEBUG=True` dan `SSO_ENABLED=False`."""
+    """`/login/sso/` — mengarahkan ke halaman login SSO PU (`accounts.sso_pu`), atau stub
+    pilih-NIP saat `DEBUG=True` dan `SSO_ENABLED=False`."""
     if settings.SSO_ENABLED:
-        # Adaptor protokol belum diimplementasikan (Q1 terbuka): lihat
-        # SSO_PROFIL_ROLE_GANDA_IMPLEMENTATION_PLAN.MD §7.4.
-        messages.error(request, "Login SSO belum tersedia. Silakan masuk dengan username & password.")
-        return redirect("login")
+        if request.user.is_authenticated:
+            return redirect("home")
+        if any(not getattr(settings, nama, "") for nama in checks.WAJIB):
+            messages.error(request, "Login SSO belum dikonfigurasi. Silakan masuk dengan username & password.")
+            return redirect("login")
+        return redirect(sso_pu.mulai(request))
     if not settings.DEBUG:
         raise Http404
     return sso_stub(request)
+
+
+def sso_callback(request):
+    """`/auth/callback/sso` — `redirect_uri` yang didaftarkan di SSO PU. Kegagalan ditampilkan
+    di halaman login dan dicatat di Log Sistem (tanpa token maupun isi respons SSO)."""
+    if not settings.SSO_ENABLED:
+        raise Http404
+    try:
+        sso_pu.selesaikan(request)
+    except sso.SsoGagal as exc:
+        if not exc.dicatat:
+            record_activity(
+                request, ActivityLog.Aktivitas.LOGIN_GAGAL, f"Login SSO gagal: {exc}",
+                status=ActivityLog.Status.GAGAL,
+            )
+        messages.error(request, str(exc))
+        return redirect("login")
+    return redirect("home")
+
+
+def sso_logout_callback(request):
+    """`/auth/callback/sso/logout` — `post_logout_redirect_uri` yang didaftarkan di SSO PU.
+    Biasanya sesi PASPOR sudah diakhiri `logout_view`. Bila sesi SSO masih tersisa (mis. logout
+    dilakukan langsung di SSO), sesi itu diakhiri di sini. Sesi login password tidak disentuh."""
+    if request.session.get(sso_pu.SESI_LOGIN_SSO_PU):
+        logout(request)
+    return redirect("login")
 
 
 def sso_stub(request):

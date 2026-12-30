@@ -121,6 +121,7 @@ TEMPLATES = [
                 "pengajuan.context_processors.badge_sidebar",
                 "pengajuan.context_processors.breadcrumbs",
                 "accounts.context_processors.status_profil",
+                "accounts.context_processors.logout_sso",
             ],
         },
     },
@@ -248,15 +249,25 @@ EHRM_API_URL = env("EHRM_API_URL", "")
 EHRM_API_TOKEN = env("EHRM_API_TOKEN", "")
 EHRM_TIMEOUT = int(env("EHRM_TIMEOUT", "5"))
 
-# Login SSO (IMPROVEMENT_PLAN_19102026.MD §9.1). Adaptor protokol menunggu Q1;
-# selama SSO_ENABLED=False dan DEBUG=True tersedia stub pilih-NIP di /login/sso/.
+# Login SSO Kementerian PU: OAuth 2.0 Authorization Code (Pedoman Teknis SSO PU v1.0),
+# lihat MEKANISME_LOGIN.MD §3 & §8. Selama SSO_ENABLED=False dan DEBUG=True tersedia stub
+# pilih-NIP di /login/sso/. Tahap lokal: SSO_BASE_URL menunjuk server SSO tiruan
+# (tools/sso_tiruan/), bukan sso.pu.go.id. Kelengkapan diperiksa `manage.py check`
+# (accounts/checks.py).
 SSO_ENABLED = env("SSO_ENABLED", "False") == "True"
-SSO_PROTOCOL = env("SSO_PROTOCOL", "oidc")
-SSO_ISSUER_URL = env("SSO_ISSUER_URL", "")
+SSO_BASE_URL = env("SSO_BASE_URL", "").rstrip("/")             # mis. https://sso.pu.go.id
 SSO_CLIENT_ID = env("SSO_CLIENT_ID", "")
-SSO_CLIENT_SECRET = env("SSO_CLIENT_SECRET", "")
-SSO_NIP_CLAIM = env("SSO_NIP_CLAIM", "nip")
-SSO_SCOPES = env("SSO_SCOPES", "openid profile email")
+SSO_CLIENT_SECRET = env("SSO_CLIENT_SECRET", "")               # hanya dari environment/.env
+SSO_REDIRECT_URI = env("SSO_REDIRECT_URI", "")                 # harus sama dengan yang didaftarkan
+SSO_POST_LOGOUT_REDIRECT_URI = env("SSO_POST_LOGOUT_REDIRECT_URI", "")
+SSO_SCOPES = env("SSO_SCOPES", "email profile roles offline_access")
+SSO_TIMEOUT = int(env("SSO_TIMEOUT", "10"))                    # detik, untuk token & userinfo
+SSO_PKCE = env("SSO_PKCE", "False") == "True"                  # aktifkan bila didukung SSO PU
+# Logout SSO dibuka di popup yang mengirim postMessage("SSOWindowClose") ke jendela PASPOR.
+# COOP bawaan Django ("same-origin") memutus hubungan popup lintas situs dengan pembukanya,
+# sehingga pesan itu tidak pernah sampai. "same-origin-allow-popups" tetap mengisolasi PASPOR
+# dari jendela yang membukanya, tetapi mengizinkan popup yang dibuka PASPOR.
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups" if SSO_ENABLED else "same-origin"
 
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",

@@ -800,7 +800,7 @@ Langkah deploy per fase:
 3. Untuk Fase 3: verifikasi jumlah `PeranUser` sama dengan jumlah `User` sebelum
    membuka akses.
 4. Fase 5 di produksi:
-   - daftarkan *redirect URI* `https://<host>/login/sso/callback/` di penyedia SSO;
+   - daftarkan *redirect URI* `https://<host>/auth/callback/sso` di penyedia SSO;
    - pastikan `DJANGO_BEHIND_HTTPS_PROXY=True` agar URL callback ber-skema https.
 
 Dependensi baru (Fase 5, setelah Q1) ditambahkan ke `requirements.txt` dengan versi
