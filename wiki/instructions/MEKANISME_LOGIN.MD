@@ -62,14 +62,14 @@ login_view → authenticate(username, password)
 
 ## 3. Login SSO
 
-**Rute:** `/login/sso/` (nama URL `sso_login`) dan `/login/sso/callback/` (`sso_callback`). Protokolnya OAuth 2.0 Authorization Code sesuai *Pedoman Teknis SSO Kementerian PU v1.0*. Adaptor protokol ada di `accounts/sso_pu.py`; alur inti (cari, tautkan, atau buat akun) ada di `accounts/sso.py`. Tombol **"Masuk dengan SSO"** tampil bila `SSO_ENABLED=True`, atau bila `DEBUG=True` (stub).
+**Rute:** `/login/sso/` (nama URL `sso_login`), `/auth/callback/sso` (`sso_callback`), dan `/auth/callback/sso/logout` (`sso_logout_callback`, §5). Kedua rute callback sengaja tanpa garis miring di akhir agar sama persis dengan URI yang terdaftar di SSO PU: `https://paspor.pu.go.id/auth/callback/sso` dan `https://paspor.pu.go.id/auth/callback/sso/logout`. Protokolnya OAuth 2.0 Authorization Code sesuai *Pedoman Teknis SSO Kementerian PU v1.0*. Adaptor protokol ada di `accounts/sso_pu.py`; alur inti (cari, tautkan, atau buat akun) ada di `accounts/sso.py`. Tombol **"Masuk dengan SSO"** tampil bila `SSO_ENABLED=True`, atau bila `DEBUG=True` (stub).
 
 | Kondisi | Perilaku `/login/sso/` |
 |---|---|
 | `SSO_ENABLED=True`, konfigurasi lengkap | Dialihkan ke `SSO_BASE_URL/connect/authorize` |
 | `SSO_ENABLED=True`, ada variabel wajib yang kosong | Kembali ke `/login/` dengan pesan "Login SSO belum dikonfigurasi". `manage.py check` juga memberi error `accounts.E001` (lihat §8) |
 | `SSO_ENABLED=False`, `DEBUG=True` | **Stub pengembangan:** pilih NIP dari data stub e-HRM, lalu alur inti dijalankan seolah SSO mengembalikan NIP tersebut |
-| `SSO_ENABLED=False`, `DEBUG=False` | 404. `/login/sso/callback/` selalu 404 bila `SSO_ENABLED=False` |
+| `SSO_ENABLED=False`, `DEBUG=False` | 404. `/auth/callback/sso` selalu 404 bila `SSO_ENABLED=False` |
 
 ### 3.1 Alur
 
@@ -80,7 +80,7 @@ Klik "Masuk dengan SSO"
 SSO  GET /connect/authorize?client_id&redirect_uri&response_type=code&scope&state[&code_challenge]
   │  pengguna login di halaman SSO
   ▼
-GET /login/sso/callback/?code&state
+GET /auth/callback/sso?code&state
   │  1. ada parameter error dari SSO     → ditolak (access_denied = dibatalkan pengguna)
   │  2. state cocok dan umurnya < 10 mnt → state dihapus dari sesi (sekali pakai)
   │  3. POST /connect/token  (dari server, dengan client_secret)  → access_token
@@ -171,7 +171,7 @@ Sesi yang masuk lewat SSO PU (penanda `sso_pu_login`) juga harus keluar dari SSO
 | Login username & password | Sesi berakhir, kembali ke `/login/` |
 | Login SSO, popup terbuka | Popup `SSO_BASE_URL/connect/logout?post_logout_redirect_uri=...` dibuka. Setelah pengguna mengonfirmasi di popup dan pesan `SSOWindowClose` diterima, form dikirim dengan `sso_selesai=1`: sesi berakhir, kembali ke `/login/` |
 | Login SSO, Batal di popup atau popup ditutup | Tidak ada pesan, logout dibatalkan. Pengguna tetap masuk di PASPOR dan SSO |
-| Login SSO, popup diblokir atau JavaScript mati | Form dikirim biasa: sesi PASPOR berakhir lebih dulu, lalu jendela dialihkan ke halaman logout SSO. Setelah dikonfirmasi, SSO kembali ke `SSO_POST_LOGOUT_REDIRECT_URI` |
+| Login SSO, popup diblokir atau JavaScript mati | Form dikirim biasa: sesi PASPOR berakhir lebih dulu, lalu jendela dialihkan ke halaman logout SSO. Setelah dikonfirmasi, SSO kembali ke `SSO_POST_LOGOUT_REDIRECT_URI` (`/auth/callback/sso/logout`), yang mengakhiri sesi SSO yang masih tersisa lalu mengarahkan ke `/login/` |
 
 - **Data logout:** `accounts.context_processors.logout_sso` menaruh `{"url", "origin"}` di `<script id="data-logout-sso" type="application/json">` pada `base.html`, hanya untuk sesi SSO.
 - **Pemeriksaan pesan:** pesan diterima hanya bila `event.origin` sama dengan origin `SSO_BASE_URL`, `event.source` adalah popup yang dibuka PASPOR, dan isinya tepat `"SSOWindowClose"`.

@@ -42,8 +42,8 @@ Server membaca klien yang terdaftar dari environment variable, lalu dari `.env` 
 |---|---|---|
 | `SSO_CLIENT_ID` | `PasporLokal` | |
 | `SSO_CLIENT_SECRET` | (bebas, khusus lokal) | Wajib. Jangan pakai secret sungguhan |
-| `SSO_REDIRECT_URI` | `http://127.0.0.1:8023/login/sso/callback/` | Boleh beberapa, dipisah koma |
-| `SSO_POST_LOGOUT_REDIRECT_URI` | `http://127.0.0.1:8023/login/` | Boleh beberapa, dipisah koma |
+| `SSO_REDIRECT_URI` | `http://127.0.0.1:8023/auth/callback/sso` | Boleh beberapa, dipisah koma |
+| `SSO_POST_LOGOUT_REDIRECT_URI` | `http://127.0.0.1:8023/auth/callback/sso/logout` | Boleh beberapa, dipisah koma |
 | `SSO_TIRUAN_PORT` | `9000` | Opsional; bisa juga `--port` |
 
 Aplikasi memakai `SSO_BASE_URL=http://localhost:9000`. Nama host `localhost` dipakai, bukan `127.0.0.1` seperti aplikasi, supaya browser menganggap SSO dan aplikasi sebagai situs berbeda, seperti `sso.pu.go.id` dan PASPOR sungguhan.

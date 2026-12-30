@@ -21,8 +21,8 @@ from tools.sso_tiruan.server import (
 
 CLIENT_ID = "PasporUji"
 SECRET = "rahasia-uji-sso-tiruan"
-REDIRECT = "http://127.0.0.1:8023/login/sso/callback/"
-LOGOUT = "http://127.0.0.1:8023/login/"
+REDIRECT = "http://127.0.0.1:8023/auth/callback/sso"
+LOGOUT = "http://127.0.0.1:8023/auth/callback/sso/logout"
 SCOPE = "email profile roles offline_access"
 
 

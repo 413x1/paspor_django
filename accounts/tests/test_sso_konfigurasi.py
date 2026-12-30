@@ -13,8 +13,8 @@ LENGKAP = {
     "SSO_BASE_URL": "http://127.0.0.1:9000",
     "SSO_CLIENT_ID": "PasporLokal",
     "SSO_CLIENT_SECRET": RAHASIA,
-    "SSO_REDIRECT_URI": "http://127.0.0.1:8023/login/sso/callback/",
-    "SSO_POST_LOGOUT_REDIRECT_URI": "http://127.0.0.1:8023/login/",
+    "SSO_REDIRECT_URI": "http://127.0.0.1:8023/auth/callback/sso",
+    "SSO_POST_LOGOUT_REDIRECT_URI": "http://127.0.0.1:8023/auth/callback/sso/logout",
 }
 
 

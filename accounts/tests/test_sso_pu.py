@@ -26,8 +26,8 @@ from ..models import PegawaiProfile, User
 
 CLIENT_ID = "PasporUji"
 SECRET = "rahasia-uji-adaptor-sso"
-REDIRECT = "http://127.0.0.1:8023/login/sso/callback/"
-LOGOUT = "http://127.0.0.1:8023/login/"
+REDIRECT = "http://127.0.0.1:8023/auth/callback/sso"
+LOGOUT = "http://127.0.0.1:8023/auth/callback/sso/logout"
 NIP_DEWI, NIP_RUDI, NIP_CITRA, NIP_ADMIN = "900110000000000000", "900120000000000000", "199001012015031001", "900130000000000000"
 
 
@@ -301,6 +301,23 @@ class LogoutSsoTests(_SsoPuBase):
         resp = self.client.post(reverse("logout"), {"sso_selesai": "1"})
         self.assertRedirects(resp, reverse("login"), fetch_redirect_response=False)
         self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_rute_sama_persis_dengan_uri_terdaftar(self):
+        self.assertEqual(reverse("sso_callback"), urlsplit(REDIRECT).path)
+        self.assertEqual(reverse("sso_logout_callback"), urlsplit(LOGOUT).path)
+
+    def test_kembali_dari_logout_sso_ke_halaman_login(self):
+        self.assertRedirects(self.client.get(urlsplit(LOGOUT).path), reverse("login"))
+
+    def test_kembali_dari_logout_sso_mengakhiri_sesi_sso_yang_tersisa(self):
+        self.login_sso("99901")
+        self.assertRedirects(self.client.get(urlsplit(LOGOUT).path), reverse("login"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_kembali_dari_logout_sso_tidak_mengakhiri_sesi_password(self):
+        self.client.post(reverse("login"), {"username": "pegawai.setjen1", "password": "Lama-Rahasia#1"})
+        self.client.get(urlsplit(LOGOUT).path)
+        self.assertIn("_auth_user_id", self.client.session)
 
     def test_logout_saat_sso_dimatikan_tidak_ke_sso(self):
         self.login_sso("99901")

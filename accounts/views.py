@@ -83,7 +83,7 @@ def sso_login(request):
 
 
 def sso_callback(request):
-    """`/login/sso/callback/` — `redirect_uri` yang didaftarkan di SSO PU. Kegagalan ditampilkan
+    """`/auth/callback/sso` — `redirect_uri` yang didaftarkan di SSO PU. Kegagalan ditampilkan
     di halaman login dan dicatat di Log Sistem (tanpa token maupun isi respons SSO)."""
     if not settings.SSO_ENABLED:
         raise Http404
@@ -98,6 +98,15 @@ def sso_callback(request):
         messages.error(request, str(exc))
         return redirect("login")
     return redirect("home")
+
+
+def sso_logout_callback(request):
+    """`/auth/callback/sso/logout` — `post_logout_redirect_uri` yang didaftarkan di SSO PU.
+    Biasanya sesi PASPOR sudah diakhiri `logout_view`. Bila sesi SSO masih tersisa (mis. logout
+    dilakukan langsung di SSO), sesi itu diakhiri di sini. Sesi login password tidak disentuh."""
+    if request.session.get(sso_pu.SESI_LOGIN_SSO_PU):
+        logout(request)
+    return redirect("login")
 
 
 def sso_stub(request):
