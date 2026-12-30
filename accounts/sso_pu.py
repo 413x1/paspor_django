@@ -3,12 +3,13 @@ Adaptor login SSO Kementerian PU: OAuth 2.0 Authorization Code (Pedoman Teknis S
 
     mulai(request)        -> URL /connect/authorize (state acak disimpan di sesi, sekali pakai)
     selesaikan(request)   -> cocokkan state, tukar code di /connect/token (dari server), ambil
-                             /connect/userinfo, lalu serahkan `id` dan `nip` ke alur inti
+                             /connect/userinfo, lalu serahkan ke alur inti
                              `sso.masuk_dari_sso` (cari/tautkan/buat akun, login, Log Sistem).
     logout_sso(request)   -> {"url", "origin"} halaman logout SSO bila sesi ini masuk lewat SSO PU.
 
-Token dan respons userinfo hanya hidup di dalam fungsi ini: tidak disimpan di sesi, database,
-maupun log. Hanya `id` (menjadi `User.sso_sub`) dan `nip` yang dipakai. Semua kegagalan menjadi
+Token hanya hidup di dalam fungsi ini: tidak disimpan di sesi, database, maupun log. Respons
+userinfo direkam di tabel `response_sso` (kecuali hash password) dan tidak pernah ditulis ke sesi
+atau log; `id` menjadi `User.sso_sub`. Semua kegagalan menjadi
 `sso.SsoGagal` dengan pesan yang aman ditampilkan; detail teknis (tanpa token/isi respons) ke logger.
 Lihat MEKANISME_LOGIN.MD §3.
 """
@@ -172,7 +173,7 @@ def ambil_userinfo(akses):
 
 
 def identitas(userinfo):
-    """(`sub`, `nip`) dari userinfo. Field lain (termasuk yang sensitif) tidak dipakai."""
+    """(`sub`, `nip`) dari userinfo."""
     sub = userinfo.get("id")
     if sub is None or isinstance(sub, (dict, list, bool)) or not str(sub).strip():
         logger.warning("SSO PU userinfo tanpa id")
@@ -212,7 +213,8 @@ def selesaikan(request):
     if not code:
         raise SsoGagal(PESAN_RESPONS)
 
-    sub, nip = identitas(ambil_userinfo(tukar_code(code, verifier)))
-    user = masuk_dari_sso(request, sub=sub, nip=nip, klaim={})
+    userinfo = ambil_userinfo(tukar_code(code, verifier))
+    sub, nip = identitas(userinfo)
+    user = masuk_dari_sso(request, sub=sub, nip=nip, klaim=userinfo)
     request.session[SESI_LOGIN_SSO_PU] = True
     return user

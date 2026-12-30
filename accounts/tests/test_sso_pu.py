@@ -22,7 +22,7 @@ from logs.models import ActivityLog
 from tools.sso_tiruan.server import Konfigurasi, ServerTiruan, muat_pegawai
 
 from .. import sso_pu
-from ..models import PegawaiProfile, User
+from ..models import PegawaiProfile, ResponseSso, User
 
 CLIENT_ID = "PasporUji"
 SECRET = "rahasia-uji-adaptor-sso"
@@ -190,6 +190,14 @@ class LoginBerhasilTests(_SsoPuBase):
         self.assertEqual((user.role, user.sso_sub, user.sumber_akun), ("pegawai", "99903", User.SumberAkun.SSO))
         self.assertFalse(user.has_usable_password())
 
+    def test_pegawai_di_luar_ehrm_dibuatkan_akun_dari_userinfo(self):
+        resp, _ = self.login_sso("99904")
+        user = User.objects.get(sso_sub="99904")
+        self.assertMasukSebagai(resp, user)
+        self.assertEqual((user.profile.nama, user.profile.pangkat_golongan, user.no_hp),
+                         ("Pegawai Contoh, S.T.", "Pembina Utama Muda", "6281200000001"))
+        self.assertEqual(user.response_sso.data["notelp"], "021-0000000")
+
     @override_settings(SSO_PKCE=True)
     def test_pkce_s256_dikirim_dan_diterima(self):
         param = self.mulai()
@@ -203,16 +211,13 @@ class LoginBerhasilTests(_SsoPuBase):
 
 
 class LoginDitolakTests(_SsoPuBase):
-    def test_pegawai_tidak_terdaftar_ditolak_dan_tidak_dibuatkan_akun(self):
+    def test_tanpa_nip_ditolak_dan_tidak_dibuatkan_akun(self):
         jumlah = User.objects.count()
-        resp, _ = self.login_sso("99904")
-        self.assertDitolak(resp, "tidak ditemukan di e-HRM")
+        self.assertDitolak(self.login_sso("99905")[0], sso_pu.PESAN_TANPA_NIP)
         self.assertEqual(User.objects.count(), jumlah)
+        self.assertFalse(ResponseSso.objects.exists())
         self.assertTrue(ActivityLog.objects.filter(
             aktivitas=ActivityLog.Aktivitas.LOGIN_GAGAL, deskripsi__startswith="Login SSO gagal").exists())
-
-    def test_tanpa_nip_ditolak(self):
-        self.assertDitolak(self.login_sso("99905")[0], sso_pu.PESAN_TANPA_NIP)
 
     def test_akun_admin_ditolak_tanpa_ditautkan_dan_dicatat_sekali(self):
         admin = self.pegawai("admin.fiktif", NIP_ADMIN, "Admin Fiktif", is_staff=True)
@@ -339,6 +344,7 @@ class DataSensitifTests(_SsoPuBase):
             _, q2 = self.login_sso("99903")
             self.client.post(reverse("logout"))
             self.login_sso("99904")
+            self.client.post(reverse("logout"))
             self.login_sso("99901", state="palsu")
             self.callback({"code": q1["code"], "state": self.mulai()["state"]})   # code dipakai ulang -> log teknis
         finally:
@@ -358,3 +364,8 @@ class DataSensitifTests(_SsoPuBase):
         self.assertNotIn("FIKTIF-", tersimpan)
         for kata in ("access_token", "refresh_token", "noktp", "npwp", SECRET, q1["code"]):
             self.assertNotIn(kata, tersimpan)
+
+        # Data pribadi hanya ada di tabel response_sso, dan hash password tidak disimpan sama sekali.
+        respons = ResponseSso.objects.get(user=self.dewi).data
+        self.assertEqual(respons["noktp"], "FIKTIF-KTP-99901")
+        self.assertNotIn("password", respons)

@@ -749,7 +749,7 @@ def _sinkron_ehrm(request, user_obj, buka_kunci=()):
         messages.error(request, "User ini tidak memiliki data kepegawaian e-HRM.")
         return
     try:
-        data = ehrm.ambil_pegawai(profile.nip)
+        data = ehrm.ambil_pegawai(profile.nip, segarkan=True)
     except ehrm.EhrmTidakTersedia:
         record_activity(
             request, ActivityLog.Aktivitas.SINKRON_EHRM_GAGAL, f"Sinkron e-HRM {user_obj.username} gagal",

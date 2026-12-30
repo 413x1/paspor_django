@@ -13,11 +13,13 @@ from django.utils import timezone
 from django.utils.html import escape, format_html
 from django.views.decorators.http import require_POST
 
+from accounts import ehrm_sync
 from accounts.forms import (
     AturPasswordForm, GantiPasswordForm, HapusPasswordForm, KontakForm, UbahUsernameForm,
 )
 from accounts.models import URUTAN_PERAN, DokumenKepegawaian, PasporPegawai, User
 from logs.models import ActivityLog
+from paspor.integrasi import ehrm
 from paspor.validators import KODE_DITOLAK, periksa_pdf, tandai_ditolak
 from logs.utils import catat_riwayat, record_activity
 from notifications import services as notif
@@ -764,6 +766,14 @@ def _proses_aksi_akun(request, aksi):
     return None
 
 
+_PESAN_SINKRON = {
+    "diantrekan": (messages.SUCCESS, "Sinkronisasi e-HRM sedang diproses. Muat ulang halaman ini beberapa saat lagi untuk melihat hasilnya."),
+    "berjalan": (messages.INFO, "Sinkronisasi e-HRM sebelumnya masih diproses."),
+    "belum_tersedia": (messages.WARNING, "Sinkronisasi e-HRM belum tersedia."),
+    "gagal": (messages.ERROR, "Sinkronisasi e-HRM tidak dapat dijalankan. Coba lagi nanti."),
+}
+
+
 def _context_profil(request, form_akun=None, aksi_terbuka=""):
     user = request.user
     jenis_dokumen = _jenis_dokumen_profil(user)
@@ -783,6 +793,9 @@ def _context_profil(request, form_akun=None, aksi_terbuka=""):
         "jenis_dokumen": [(k, label, dokumen.get(k)) for k, label in jenis_dokumen],
         "forms_akun": forms_akun,
         "aksi_terbuka": aksi_terbuka,
+        "bisa_sinkron_ehrm": ehrm_sync.bisa_sinkron_mandiri(user),
+        "ehrm_tersedia": not ehrm.memakai_stub(),
+        "sinkron_berjalan": ehrm_sync.sinkron_berjalan(user),
         "peran_list": sorted(peran, key=lambda p: URUTAN_PERAN.index(p.role)),
     }
 
@@ -834,6 +847,11 @@ def profil(request):
             if form is not None:
                 messages.error(request, "Periksa kembali isian formulir.")
                 return render(request, "akun/profil.html", _context_profil(request, form, aksi))
+        elif aksi == "sinkron_ehrm":
+            if ehrm_sync.bisa_sinkron_mandiri(user):
+                messages.add_message(request, *_PESAN_SINKRON[ehrm_sync.minta_sinkron(user)])
+            else:
+                messages.error(request, "Sinkronisasi e-HRM hanya untuk akun SSO yang memiliki NIP.")
         elif aksi == "tambah_paspor" and user.role == "pegawai":
             nomor = request.POST.get("nomor", "").strip()
             jenis = request.POST.get("jenis", "")

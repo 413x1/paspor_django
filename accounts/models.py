@@ -53,6 +53,15 @@ class User(AbstractUser):
     no_hp_dikunci = models.BooleanField(default=False)
     ehrm_sinkron_at = models.DateTimeField(null=True, blank=True)
 
+    class StatusSinkron(models.TextChoices):
+        ANTRE = "antre", "Sedang diproses"
+        BERHASIL = "berhasil", "Berhasil"
+        GAGAL = "gagal", "Gagal"
+
+    # Status sinkronisasi e-HRM yang diminta dari Profil (task Celery accounts.sinkron_ehrm_user).
+    ehrm_sinkron_status = models.CharField(max_length=10, choices=StatusSinkron.choices, blank=True, editable=False)
+    ehrm_sinkron_diminta_at = models.DateTimeField(null=True, blank=True, editable=False)
+
     def save(self, *args, **kwargs):
         # Peran aktif (PeranAktifMiddleware) hanya menimpa `role` di memori;
         # nilai di database tetap peran default/terakhir dipilih.
@@ -230,6 +239,36 @@ class PegawaiProfile(models.Model):
 
     def __str__(self):
         return f"{self.nama} ({self.nip})"
+
+
+class ResponseSso(models.Model):
+    """Respons User Info SSO PU milik satu user: dibuat saat login SSO pertama, diperbarui pada
+    login SSO berikutnya. `data` memuat semua field dari SSO kecuali `FIELD_TIDAK_DISIMPAN`.
+
+    Berisi data pribadi (NIK, NPWP, alamat, dll.): jangan ditampilkan atau ditulis ke log."""
+
+    # Hash password akun e-HRM: tidak dibutuhkan PASPOR dan berbahaya bila database bocor.
+    FIELD_TIDAK_DISIMPAN = frozenset({"password"})
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="response_sso")
+    sso_id = models.CharField("ID SSO", max_length=100, db_index=True)
+    nip = models.CharField("NIP", max_length=20, db_index=True)
+    data = models.JSONField("Respons User Info")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "response_sso"
+        verbose_name = "Respons SSO"
+        verbose_name_plural = "Respons SSO"
+
+    def __str__(self):
+        return f"Respons SSO {self.nip}"
+
+    @classmethod
+    def simpan(cls, user, *, sso_id, nip, userinfo):
+        data = {k: v for k, v in userinfo.items() if k.lower() not in cls.FIELD_TIDAK_DISIMPAN}
+        return cls.objects.update_or_create(user=user, defaults={"sso_id": sso_id, "nip": nip, "data": data})[0]
 
 
 # ---------------------------------------------------------------------------

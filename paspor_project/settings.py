@@ -83,6 +83,7 @@ INSTALLED_APPS = [
     "notifications",
     "logs",
     "fileupload",
+    "clients",
 ]
 
 MIDDLEWARE = [
@@ -243,11 +244,15 @@ PINTAR_API_URL = env("PINTAR_API_URL", "")
 PINTAR_API_TOKEN = env("PINTAR_API_TOKEN", "")
 PINTAR_API_TIMEOUT = int(env("PINTAR_API_TIMEOUT", "5"))
 
-# Integrasi e-HRM (data kepegawaian, email & nomor HP) — kosong = pakai data
-# stub lokal (paspor/integrasi/ehrm.py). Lihat IMPROVEMENT_PLAN_19102026.MD §9.2.
-EHRM_API_URL = env("EHRM_API_URL", "")
-EHRM_API_TOKEN = env("EHRM_API_TOKEN", "")
-EHRM_TIMEOUT = int(env("EHRM_TIMEOUT", "5"))
+# Integrasi e-HRM lewat API Gateway PU (data kepegawaian, email & nomor HP). Belum lengkap =
+# e-HRM dianggap belum tersedia dan dipakai data stub lokal (paspor/integrasi/ehrm.py).
+# Lihat MEKANISME_LOGIN.MD §3.5.
+EHRM_LOGIN_URL = env("EHRM_LOGIN_URL", "")
+EHRM_EMAIL = env("EHRM_EMAIL", "")
+EHRM_PASSWORD = env("EHRM_PASSWORD", "")                       # hanya dari environment/.env
+EHRM_API_KEY = env("EHRM_API_KEY", "")                         # hanya dari environment/.env
+EHRM_PEGAWAI_API_URL = env("EHRM_PEGAWAI_API_URL", "")
+EHRM_TIMEOUT = int(env("EHRM_TIMEOUT", "10"))                  # detik, per permintaan
 
 # Login SSO Kementerian PU: OAuth 2.0 Authorization Code (Pedoman Teknis SSO PU v1.0),
 # lihat MEKANISME_LOGIN.MD §3 & §8. Selama SSO_ENABLED=False dan DEBUG=True tersedia stub
