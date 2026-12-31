@@ -386,6 +386,9 @@ class EditUserForm(forms.Form):
             for name in self.EHRM_FIELDS:
                 self.fields[name].disabled = True
                 self.fields[name].required = False
+        if instance.username_terkunci():   # nilai kiriman diabaikan, dipakai nilai saat ini
+            self.fields["username"].disabled = True
+            self.initial["username"] = instance.username
         if not instance.email_dikunci:
             del self.fields["buka_kunci_email"]
         if not instance.no_hp_dikunci:

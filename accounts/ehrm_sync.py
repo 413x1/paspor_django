@@ -5,6 +5,7 @@ Klien API ada di `paspor/integrasi/ehrm.py`.
 """
 
 import logging
+import re
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
@@ -88,11 +89,33 @@ def _no_hp(data):
         return ""
 
 
+def _username_ehrm(data, user_id=None):
+    """Username dari e-HRM/User Info bila dapat dipakai, selain itu ""."""
+    username = data.username
+    if not username:
+        return ""
+    try:
+        User._meta.get_field("username").clean(username, None)   # karakter & panjang
+    except ValidationError:
+        logger.warning("Username e-HRM untuk NIP %s tidak valid; diabaikan.", data.nip)
+        return ""
+    # Jangan mengambil format NIP (18 digit) milik orang lain, sama seperti UbahUsernameForm.
+    if re.fullmatch(r"\d{18}", username) and username != data.nip:
+        logger.warning("Username e-HRM untuk NIP %s berupa NIP lain; diabaikan.", data.nip)
+        return ""
+    if User.objects.filter(username__iexact=username).exclude(pk=user_id).exists():
+        logger.warning("Username e-HRM untuk NIP %s sudah dipakai akun lain; diabaikan.", data.nip)
+        return ""
+    return username
+
+
 def sinkron_profil(user, data: DataPegawai, *, dari_sso=False) -> list[str]:
     """Perbarui PegawaiProfile + User dari data e-HRM (atau User Info SSO bila `dari_sso`;
     waktu "terakhir sinkron e-HRM" tidak diubah). Kembalikan daftar field
     yang berubah (untuk log). Email/no_hp dilewati bila `*_dikunci`; nilai
-    e-HRM yang kosong/tidak valid tidak menimpa nilai lama."""
+    e-HRM yang kosong/tidak valid tidak menimpa nilai lama. Username hanya
+    diisi bila belum ditetapkan (masih NIP bawaan) dan akun belum memiliki
+    password, agar login password yang sudah dipakai tidak terputus."""
     berubah = []
     unit = _unit(data.kode_unit_organisasi)
 
@@ -130,6 +153,11 @@ def sinkron_profil(user, data: DataPegawai, *, dari_sso=False) -> list[str]:
             else:
                 user.email = data.email
                 berubah.append("email")
+        if user.username_bawaan() and not user.has_usable_password():
+            username = _username_ehrm(data, user.pk)
+            if username and user.username != username:
+                user.username = username
+                berubah.append("username")
         no_hp = _no_hp(data)
         if no_hp and not user.no_hp_dikunci and user.no_hp != no_hp:
             user.no_hp = no_hp
@@ -158,12 +186,12 @@ def _username_tersedia(dasar):
 
 
 def buat_user_dari_ehrm(data: DataPegawai, *, sso_sub=None, dari_sso=False) -> User:
-    """User(sumber_akun=SSO, username=NIP, password unusable) + PegawaiProfile
-    + PeranUser(pegawai). `sso_sub` kosong = pra-daftar (ditautkan saat login
+    """User(sumber_akun=SSO, password unusable) + PegawaiProfile + PeranUser(pegawai).
+    Username dari e-HRM/User Info; NIP bila kosong, tidak valid, atau sudah dipakai. `sso_sub` kosong = pra-daftar (ditautkan saat login
     SSO pertama berdasarkan NIP)."""
     with transaction.atomic():
         user = User(
-            username=_username_tersedia(data.nip),
+            username=_username_ehrm(data) or _username_tersedia(data.nip),
             role=User.Role.PEGAWAI,
             sso_sub=sso_sub or None,
             sumber_akun=User.SumberAkun.SSO,

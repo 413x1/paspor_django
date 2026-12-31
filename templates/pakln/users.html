@@ -191,6 +191,7 @@
       <dl class="kv-list">
         <dt>Nama</dt><dd>{{ pratinjau.nama }}</dd>
         <dt>NIP</dt><dd>{{ pratinjau.nip }}</dd>
+        <dt>Username</dt><dd>{{ pratinjau.username|default:pratinjau.nip }}</dd>
         <dt>Jabatan</dt><dd>{{ pratinjau.jabatan|default:"—" }}</dd>
         <dt>Pangkat/Golongan</dt><dd>{{ pratinjau.pangkat_golongan|default:"—" }}</dd>
         <dt>Unit Kerja</dt><dd>{{ pratinjau.unit_kerja|default:"—" }}</dd>

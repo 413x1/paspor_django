@@ -686,7 +686,7 @@ def _jenis_dokumen_profil(user):
 def _aksi_akun_tersedia(user):
     """Whitelist aksi akun per kondisi akun & peran aktif (AB-07, AB-16,
     AB-21). Aksi di luar daftar ini ditolak, sekalipun HTML dimanipulasi."""
-    tersedia = {"ubah_username"}
+    tersedia = set() if user.username_terkunci() else {"ubah_username"}
     if user.has_usable_password():
         tersedia.add("ganti_password")
         if user.punya_sso():

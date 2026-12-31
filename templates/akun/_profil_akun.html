@@ -9,8 +9,13 @@
       <div class="helptext">Peran diatur oleh Admin Biro PAKLN.</div>
     </dd>
   </dl>
+  {% if forms_akun.ubah_username %}
   <details class="akun-panel"{% if aksi_terbuka == "ubah_username" %} open{% endif %}>
     <summary class="button is-small">✎ Ubah Username</summary>
     {% include "akun/_form_akun.html" with form=forms_akun.ubah_username aksi="ubah_username" tombol="Simpan Username" %}
   </details>
+  {% if user.tersinkron_ehrm %}<p class="helptext">Username hanya dapat ditetapkan satu kali.</p>{% endif %}
+  {% else %}
+  <p class="helptext">Username sudah ditetapkan dan tidak dapat diubah.</p>
+  {% endif %}
 </div>

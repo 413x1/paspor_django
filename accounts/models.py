@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
@@ -82,6 +84,16 @@ class User(AbstractUser):
         dibuat dari e-HRM lewat SSO/pra-daftar). Kontak yang dikoreksi Admin
         Biro PAKLN pada akun ini dikunci (AB-18)."""
         return self.punya_sso() or self.sumber_akun == self.SumberAkun.SSO
+
+    def username_bawaan(self):
+        """Username masih NIP (atau NIP-n) bawaan akun e-HRM, artinya belum ditetapkan."""
+        nip = PegawaiProfile.objects.filter(user_id=self.pk).values_list("nip", flat=True).first()
+        return bool(nip) and bool(re.fullmatch(rf"{re.escape(nip)}(-\d+)?", self.username))
+
+    def username_terkunci(self):
+        """Akun e-HRM/SSO yang username-nya sudah ditetapkan: tidak dapat diubah lagi, baik di
+        Profil maupun Edit User. Akun lokal tidak terpengaruh."""
+        return self.tersinkron_ehrm() and not self.username_bawaan()
 
     def metode_login_display(self):
         if self.punya_sso() and self.has_usable_password():

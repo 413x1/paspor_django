@@ -18,7 +18,7 @@ from ..tasks import sinkron_ehrm_user
 
 NIP = "197912172005021001"
 INFO = {   # bentuk contoh di pedoman, nilai fiktif
-    "id": 12345, "nip": NIP, "nama": "Pegawai Fiktif, S.T.", "nama_lengkap": "Pegawai Fiktif", "email": None,
+    "id": 12345, "nip": NIP, "username": "fiktif12", "nama": "Pegawai Fiktif, S.T.", "nama_lengkap": "Pegawai Fiktif", "email": None,
     "email_pu": None, "kdunor": "01", "unor": "Sekretariat Jenderal", "nama_unit": "Pusat Data", "unker": "Pusat Data, Setjen",
     "jabatan_lengkap": None, "jabatan": None, "deskripsi_gol": "Pembina Utama Muda", "telphp": None, "notelp": "021-0000000",
     "noktp": "FIKTIF-KTP", "password": "FIKTIF-HASH",
@@ -40,7 +40,7 @@ class PemetaanUserInfoTests(TestCase):
 
     def test_contoh_pedoman_dengan_banyak_null(self):
         self.assertEqual(self.petakan(), ehrm.DataPegawai(
-            nip=NIP, nama="Pegawai Fiktif, S.T.", pangkat_golongan="Pembina Utama Muda", unit_kerja="Pusat Data",
+            nip=NIP, nama="Pegawai Fiktif, S.T.", pangkat_golongan="Pembina Utama Muda", username="fiktif12", unit_kerja="Pusat Data",
             kode_unit_organisasi="01"))
 
     def test_urutan_cadangan(self):
@@ -69,7 +69,7 @@ class SumberDataLoginTests(TestCase):
 
     def test_ehrm_belum_ada_akun_dibuat_dari_userinfo_dan_respons_direkam(self):
         user = self.masuk()
-        self.assertEqual((user.username, user.role, user.profile.nama), (NIP, "pegawai", INFO["nama"]))
+        self.assertEqual((user.username, user.role, user.profile.nama), ("fiktif12", "pegawai", INFO["nama"]))
         self.assertFalse(user.has_usable_password())
         self.assertIsNone(user.ehrm_sinkron_at)
         respons = ResponseSso.objects.get(user=user)

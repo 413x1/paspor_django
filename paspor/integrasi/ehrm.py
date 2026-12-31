@@ -45,6 +45,7 @@ class DataPegawai:
     kode_unit_organisasi: str = ""
     email: str = ""
     no_hp: str = ""
+    username: str = ""
     # Kapan data diambil dari e-HRM (kosong untuk data stub dan User Info SSO).
     diambil_at: datetime | None = field(default=None, compare=False)
 
@@ -137,6 +138,7 @@ def petakan(nip, info: dict, *, diambil_at=None) -> DataPegawai:
         kode_unit_organisasi=unit.code if unit else kdunor.zfill(2) if kdunor else "",
         email=email,
         no_hp=teks("telphp"),   # `notelp` adalah telepon kantor
+        username=teks("username", maks=1000),   # diperiksa di accounts.ehrm_sync (tidak dipotong)
         diambil_at=diambil_at,
     )
 

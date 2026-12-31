@@ -74,6 +74,57 @@ class SinkronTests(TestCase):
         user = buat_user_dari_ehrm(_data())
         self.assertEqual(user.username, f"{NIP_BARU}-1")
 
+    def test_username_dari_ehrm(self):
+        self.assertEqual(buat_user_dari_ehrm(_data(username="citra90")).username, "citra90")
+
+    def test_username_ehrm_tidak_dapat_dipakai_memakai_nip(self):
+        User.objects.create_user("terpakai", password="x")
+        for username in ("", "Terpakai", "ada spasi", "x" * 151, "199912312025011001"):
+            with self.subTest(username=username[:20]):
+                user = buat_user_dari_ehrm(_data(username=username))
+                self.assertEqual(user.username, NIP_BARU)
+                user.delete()
+
+    def test_sinkron_mengganti_username_nip_akun_lama(self):
+        user = buat_user_dari_ehrm(_data())
+        self.assertIn("username", sinkron_profil(user, _data(username="citra90")))
+        user.refresh_from_db()
+        self.assertEqual(user.username, "citra90")
+        self.assertNotIn("username", sinkron_profil(user, _data(username="lain")))   # sudah bukan bawaan
+
+    def test_sinkron_tidak_mengganti_username_yang_dipakai_login_password(self):
+        user = buat_user_dari_ehrm(_data())
+        user.set_password("Rahasia#1")
+        user.save()
+        sinkron_profil(user, _data(username="citra90"))
+        self.assertEqual(user.username, NIP_BARU)
+
+    def test_username_yang_sudah_ditetapkan_tidak_dapat_diubah(self):
+        user = buat_user_dari_ehrm(_data(username="citra90"))
+        self.client.force_login(user)
+        self.assertNotContains(self.client.get(reverse("profil")), 'value="ubah_username"')
+        self.client.post(reverse("profil"), {"aksi": "ubah_username", "username": "lain"})
+        user.refresh_from_db()
+        self.assertEqual(user.username, "citra90")
+
+        self.client.force_login(User.objects.create_user("pakln", role="admin_pakln", no_hp="6281100000099"))
+        url = reverse("pakln:edit_user", args=[user.pk])
+        self.assertContains(self.client.get(url), "Username sudah ditetapkan")
+        resp = self.client.post(url, {"aksi": "simpan", "username": "lain", "is_active": "on",
+                                      "email": "baru@contoh.invalid", "no_hp": "081299990000"})
+        self.assertRedirects(resp, url)
+        user.refresh_from_db()
+        self.assertEqual((user.username, user.email), ("citra90", "baru@contoh.invalid"))
+
+    def test_username_bawaan_nip_dapat_ditetapkan_sekali(self):
+        user = buat_user_dari_ehrm(_data())
+        self.client.force_login(user)
+        self.assertContains(self.client.get(reverse("profil")), 'value="ubah_username"')
+        for username in ("pilihan1", "pilihan2"):
+            self.client.post(reverse("profil"), {"aksi": "ubah_username", "username": username})
+        user.refresh_from_db()
+        self.assertEqual(user.username, "pilihan1")
+
 
 @override_settings(EHRM_ENABLED=False)   # tidak mengikuti .env
 class FiturPaklnEhrmTests(TestCase):

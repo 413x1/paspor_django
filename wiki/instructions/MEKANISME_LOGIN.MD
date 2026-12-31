@@ -157,6 +157,11 @@ Tahap lokal tidak menghubungi `sso.pu.go.id`. Server SSO tiruan di `tools/sso_ti
 | Unit organisasi | nama `unor` yang sama dengan `org_units`, cadangan kode `kdunor` |
 | Email | `email_pu`, cadangan `email` |
 | Nomor HP | `telphp` |
+| Username | `username` (lihat di bawah) |
+
+**Username:** akun baru memakai `username` dari e-HRM/User Info. NIP dipakai bila nilainya kosong, tidak valid, berupa 18 digit yang bukan NIP pegawai itu, atau sudah dipakai akun lain. Akun lama yang username-nya masih NIP bawaan dan belum memiliki password diganti saat sinkron berikutnya (login SSO, tombol sinkron, atau `sinkron_ehrm`). Akun yang sudah memiliki password tidak diganti otomatis, agar login password tidak terputus.
+
+**Username terkunci** (`User.username_terkunci`): untuk akun SSO/e-HRM, username yang bukan lagi NIP bawaan sudah ditetapkan dan tidak dapat diubah, baik oleh sinkronisasi, di Profil, maupun di Edit User (Admin Biro PAKLN). Selama masih NIP bawaan, pemilik akun dapat menetapkannya satu kali di Profil. Akun lokal tidak terpengaruh.
 
 **Sinkron dari Profil:** akun yang tertaut SSO dan memiliki NIP mendapat tombol **Sinkronkan dengan e-HRM**. Tombol nonaktif selama `EHRM_ENABLED=False` atau konfigurasi `EHRM_*` belum lengkap. Permintaan diantrekan ke task Celery `accounts.sinkron_ehrm_user` (antrean `default`), jadi `celery-worker` harus berjalan; ini tidak bergantung pada `MAIL_USE_CELERY`. Gangguan e-HRM diulang 3 kali dengan jeda 30 detik. Statusnya ada di `User.ehrm_sinkron_status`; permintaan yang belum selesai setelah 10 menit boleh diulang.
 

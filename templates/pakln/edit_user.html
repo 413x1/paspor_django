@@ -27,6 +27,7 @@
         <div class="field">
           <label class="label" for="{{ form.username.id_for_label }}">Username</label>
           <div class="control">{{ form.username }}</div>
+          {% if form.fields.username.disabled %}<p class="helptext">Username sudah ditetapkan dan tidak dapat diubah.</p>{% endif %}
           {% for e in form.username.errors %}<p class="help is-danger">{{ e }}</p>{% endfor %}
         </div>
       </div>
