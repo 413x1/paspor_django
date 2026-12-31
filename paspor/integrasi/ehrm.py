@@ -1,26 +1,38 @@
 """
 Integrasi e-HRM — sumber data kepegawaian (nama, NIP, jabatan, pangkat, unit,
-email, nomor HP). Lihat wiki/instructions/IMPROVEMENT_PLAN_19102026.MD §9.2.
+email, nomor HP). Lihat wiki/instructions/MEKANISME_LOGIN.MD §3.5.
 
-PASPOR hanya membaca. Selama `settings.EHRM_API_URL` kosong, dipakai data stub
-lokal (pegawai seed) di balik antarmuka yang sama — pola `pintar.py`.
+PASPOR hanya membaca. Selama `EHRM_ENABLED=False` atau konfigurasi `EHRM_*` belum
+lengkap, e-HRM tidak dihubungi dan dipakai data stub lokal (pegawai seed) di balik
+antarmuka yang sama — pola `pintar.py`.
 
-Kontrak API yang diasumsikan (sesuaikan saat spesifikasi e-HRM tersedia, Q2):
-    GET {EHRM_API_URL}/pegawai/{nip}
-    -> {"nip","nama","jabatan","pangkat_golongan","unit_kerja","kode_unit_organisasi","email","no_hp"}
-    404 -> NIP tidak ditemukan.
+API Gateway PU (DreamFactory):
+    POST {EHRM_LOGIN_URL} {"email","password","remember_me"} -> {"session_token"} (berlaku 24 jam)
+    GET  {EHRM_PEGAWAI_API_URL}/{nip 18 digit}
+         X-DreamFactory-Session-Token, X-DreamFactory-Api-Key -> objek JSON pegawai
+
+Respons disimpan di tabel `response_ehrm` (clients.ResponseEhrm). NIP yang sudah tersimpan tidak
+diminta lagi, kecuali `segarkan=True` (tombol sinkron).
 """
 
 import json
 import logging
+import re
 import urllib.error
-import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 
 from django.conf import settings
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 
 logger = logging.getLogger(__name__)
+
+KUNCI_TOKEN = "ehrm_session_token"
+UMUR_TOKEN = 23 * 3600            # detik; token e-HRM berlaku 24 jam
+BATAS_RESPONS = 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -33,6 +45,8 @@ class DataPegawai:
     kode_unit_organisasi: str = ""
     email: str = ""
     no_hp: str = ""
+    # Kapan data diambil dari e-HRM (kosong untuk data stub dan User Info SSO).
+    diambil_at: datetime | None = field(default=None, compare=False)
 
 
 class EhrmTidakTersedia(Exception):
@@ -40,7 +54,12 @@ class EhrmTidakTersedia(Exception):
 
 
 def memakai_stub():
-    return not getattr(settings, "EHRM_API_URL", "")
+    """True selama e-HRM dimatikan (`EHRM_ENABLED=False`) atau belum dikonfigurasi lengkap."""
+    return not all((
+        settings.EHRM_ENABLED,
+        settings.EHRM_LOGIN_URL, settings.EHRM_EMAIL, settings.EHRM_PASSWORD,
+        settings.EHRM_API_KEY, settings.EHRM_PEGAWAI_API_URL,
+    ))
 
 
 def _stub():
@@ -82,43 +101,165 @@ def daftar_stub():
     return [(d.nip, d.nama) for d in _stub().values()]
 
 
-def _dari_json(item):
+def petakan(nip, info: dict, *, diambil_at=None) -> DataPegawai:
+    """Petakan respons e-HRM atau User Info SSO PU (nama field-nya sama) ke DataPegawai. Banyak
+    field dapat bernilai null; nilai kosong tidak menimpa data lama di `sinkron_profil`."""
+    from paspor.models import UnitOrganisasi
+
+    def teks(*nama, maks=150):
+        """Nilai pertama yang terisi dan muat; bila semua terlalu panjang, yang pertama dipotong."""
+        terisi = [
+            str(info[n]).strip() for n in nama
+            if isinstance(info.get(n), (str, int)) and not isinstance(info[n], bool) and str(info[n]).strip()
+        ]
+        return next((t for t in terisi if len(t) <= maks), terisi[0][:maks].strip() if terisi else "")
+
+    email = ""
+    for nama in ("email_pu", "email"):
+        calon = teks(nama, maks=255)
+        try:
+            validate_email(calon)
+        except ValidationError:
+            continue
+        if len(calon) <= 254:
+            email = calon
+            break
+
+    # Nama unit organisasi yang cocok lebih pasti daripada kode `kdunor`.
+    unor, kdunor = teks("unor"), teks("kdunor")
+    unit = UnitOrganisasi.objects.filter(name__iexact=unor).first() if unor else None
     return DataPegawai(
-        nip=str(item.get("nip", "")).strip(),
-        nama=str(item.get("nama", "")).strip(),
-        jabatan=str(item.get("jabatan", "") or "").strip(),
-        pangkat_golongan=str(item.get("pangkat_golongan", "") or "").strip(),
-        unit_kerja=str(item.get("unit_kerja", "") or "").strip(),
-        kode_unit_organisasi=str(item.get("kode_unit_organisasi", "") or "").strip(),
-        email=str(item.get("email", "") or "").strip(),
-        no_hp=str(item.get("no_hp", "") or "").strip(),
+        nip=nip,
+        nama=teks("nama", "nama_lengkap"),
+        jabatan=teks("jabatan_lengkap", "jabatan"),   # jabatan_lengkap dapat melebihi 150 karakter
+        pangkat_golongan=teks("deskripsi_gol", maks=100),
+        unit_kerja=teks("nama_unit", "unker"),
+        kode_unit_organisasi=unit.code if unit else kdunor.zfill(2) if kdunor else "",
+        email=email,
+        no_hp=teks("telphp"),   # `notelp` adalah telepon kantor
+        diambil_at=diambil_at,
     )
 
 
-def ambil_pegawai(nip: str) -> DataPegawai | None:
-    """Data pegawai `nip` dari e-HRM. None = NIP tidak ditemukan.
-    EhrmTidakTersedia = gangguan jaringan/server (pemanggil memutuskan)."""
+# --------------------------------------------------------------------------- HTTP ke e-HRM
+
+
+class _TokenDitolak(Exception):
+    pass
+
+
+def _json(req):
+    with urllib.request.urlopen(req, timeout=settings.EHRM_TIMEOUT) as resp:
+        isi = resp.read(BATAS_RESPONS + 1)
+    if len(isi) > BATAS_RESPONS:
+        raise ValueError("respons terlalu besar")
+    return json.loads(isi.decode("utf-8")) if isi.strip() else None
+
+
+def _login():
+    """Session token baru. Isi permintaan dan respons login tidak pernah ditulis ke log."""
+    badan = json.dumps({
+        "email": settings.EHRM_EMAIL, "password": settings.EHRM_PASSWORD, "remember_me": False,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        settings.EHRM_LOGIN_URL, data=badan, method="POST",
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+    )
+    try:
+        data = _json(req)
+    except urllib.error.HTTPError as exc:
+        logger.warning("Login e-HRM ditolak: HTTP %s", exc.code)
+        raise EhrmTidakTersedia(f"login e-HRM merespons HTTP {exc.code}") from None
+    except Exception as exc:  # noqa: BLE001 — timeout/jaringan/JSON rusak
+        logger.warning("Login e-HRM gagal: %s", type(exc).__name__)
+        raise EhrmTidakTersedia("e-HRM tidak dapat dihubungi") from None
+    token = data.get("session_token") if isinstance(data, dict) else None
+    if not isinstance(token, str) or not token:
+        logger.warning("Login e-HRM: respons tanpa session_token")
+        raise EhrmTidakTersedia("respons login e-HRM tidak valid")
+    return token
+
+
+def _token(baru=False):
+    """Session token dari cache, atau login bila belum ada. Cache mati -> tetap login."""
+    try:
+        token = None if baru else cache.get(KUNCI_TOKEN)
+    except Exception:  # noqa: BLE001
+        logger.warning("Cache token e-HRM tidak dapat dibaca")
+        token = None
+    if token:
+        return token
+    token = _login()
+    try:
+        cache.set(KUNCI_TOKEN, token, UMUR_TOKEN)
+    except Exception:  # noqa: BLE001
+        logger.warning("Cache token e-HRM tidak dapat ditulis")
+    return token
+
+
+def _get_pegawai(nip, token):
+    req = urllib.request.Request(f"{settings.EHRM_PEGAWAI_API_URL.rstrip('/')}/{nip}", headers={
+        "Accept": "application/json",
+        "X-DreamFactory-Session-Token": token,
+        "X-DreamFactory-Api-Key": settings.EHRM_API_KEY,
+    })
+    try:
+        item = _json(req)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 401:
+            raise _TokenDitolak from None
+        if exc.code == 404:
+            return None
+        logger.warning("e-HRM merespons HTTP %s", exc.code)
+        raise EhrmTidakTersedia(f"e-HRM merespons HTTP {exc.code}") from None
+    except Exception as exc:  # noqa: BLE001 — timeout/jaringan/JSON rusak
+        logger.warning("Gagal menghubungi e-HRM: %s", type(exc).__name__)
+        raise EhrmTidakTersedia("e-HRM tidak dapat dihubungi") from None
+    if not item:
+        return None
+    if not isinstance(item, dict):
+        logger.warning("e-HRM mengembalikan JSON yang bukan objek")
+        raise EhrmTidakTersedia("respons e-HRM tidak valid")
+    diterima = {str(item.get(k) or "").strip() for k in ("nip", "nipbaru")} - {""}
+    if not diterima:
+        return None
+    if nip not in diterima:   # jangan pernah menyimpan data orang lain
+        logger.warning("e-HRM mengembalikan data dengan NIP yang berbeda")
+        raise EhrmTidakTersedia("respons e-HRM tidak valid")
+    return item
+
+
+def _minta(nip):
+    try:
+        return _get_pegawai(nip, _token())
+    except _TokenDitolak:   # token kedaluwarsa lebih awal: login ulang sekali
+        try:
+            return _get_pegawai(nip, _token(baru=True))
+        except _TokenDitolak:
+            logger.warning("e-HRM menolak session token/API key: HTTP 401")
+            raise EhrmTidakTersedia("e-HRM menolak kredensial PASPOR") from None
+
+
+def ambil_pegawai(nip: str, *, segarkan: bool = False) -> DataPegawai | None:
+    """Data pegawai `nip`. None = NIP tidak ditemukan. EhrmTidakTersedia = gangguan
+    jaringan/server (pemanggil memutuskan).
+
+    Data yang sudah ada di `response_ehrm` dipakai tanpa menghubungi e-HRM; `segarkan=True`
+    (tombol sinkron) selalu meminta ulang. Bila permintaan ulang gagal, data lama tetap ada."""
     nip = (nip or "").strip()
     if not nip:
         return None
     if memakai_stub():
         return _stub().get(nip)
-
-    url = f"{settings.EHRM_API_URL.rstrip('/')}/pegawai/{urllib.parse.quote(nip)}"
-    request = urllib.request.Request(url, headers={"Accept": "application/json"})
-    if getattr(settings, "EHRM_API_TOKEN", ""):
-        request.add_header("Authorization", f"Bearer {settings.EHRM_API_TOKEN}")
-    try:
-        with urllib.request.urlopen(request, timeout=settings.EHRM_TIMEOUT) as resp:
-            item = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return None
-        logger.warning("e-HRM merespons HTTP %s untuk NIP %s", exc.code, nip)
-        raise EhrmTidakTersedia(f"e-HRM merespons HTTP {exc.code}") from exc
-    except Exception as exc:  # noqa: BLE001 — timeout/jaringan/JSON rusak
-        logger.warning("Gagal menghubungi e-HRM untuk NIP %s: %s", nip, exc)
-        raise EhrmTidakTersedia("e-HRM tidak dapat dihubungi") from exc
-    if not isinstance(item, dict) or not item.get("nip"):
+    if not re.fullmatch(r"[0-9]{18}", nip):   # API hanya benar untuk NIP lengkap
         return None
-    return _dari_json(item)
+
+    from clients.models import ResponseEhrm
+
+    baris = None if segarkan else ResponseEhrm.objects.filter(nip=nip).first()
+    if baris is None:
+        item = _minta(nip)
+        if item is None:
+            return None
+        baris = ResponseEhrm.simpan(nip, item)
+    return petakan(nip, baris.data, diambil_at=baris.diambil_at)

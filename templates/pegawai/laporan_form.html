@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% load dokumen %}
 {% load static %}
 {% block title %}Pelaporan PDLN{% endblock %}
-{% block wrap_extra_class %} medium{% endblock %}
+{% block wrap_extra_class %} medium panah-select{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/pelaporan.css' %}?v=20261013c">
@@ -30,6 +31,23 @@
 {% endif %}
 {% if dibekukan %}<div class="notification paspor-msg is-warning">{{ dibekukan }}</div>{% endif %}
 {% if form.non_field_errors %}<div class="notification paspor-msg is-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+{% if templates and dapat_diubah %}
+<div class="box is-info-soft" id="templatePelaporan">
+  <div class="section-title" style="font-size:14px;margin-bottom:10px;">📄 Template Dokumen Tersedia</div>
+  {% for t in templates %}
+    <div class="doc-row" style="padding:10px 14px;background:var(--white);">
+      <div class="info">
+        <h4 style="font-size:13.5px;">{{ t.nama }}</h4>
+        {% if t.keterangan %}<p>{{ t.keterangan }}</p>{% endif %}
+      </div>
+      <div class="actions">
+        <a href="{{ t.file|url_unduh:t.nama }}" class="button is-small">⬇ Unduh</a>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
 
 <form method="post" enctype="multipart/form-data" id="laporanForm" class="laporan-form" novalidate>
   {% csrf_token %}
@@ -133,7 +151,7 @@
       {% for e in form.dokumen_laporan.errors %}<p class="help is-danger">{{ e }}</p>{% endfor %}
       {% if laporan.file %}
         <p class="helptext">
-          <button type="button" class="button is-small" data-doc-preview="{{ laporan.file.url }}" data-doc-title="Laporan {{ pengajuan.kode }}">👁 Lihat dokumen tersimpan</button>
+          <button type="button" class="button is-small" data-doc-preview="{{ laporan.file|url_pratinjau }}" data-doc-unduh="{{ laporan.file|url_unduh }}" data-doc-title="Laporan {{ pengajuan.kode }}">{% include "partials/_ikon_mata.html" %}Lihat dokumen tersimpan</button>
           {% if dapat_diubah %}Memilih berkas baru akan menggantikan dokumen tersimpan.{% endif %}
         </p>
       {% endif %}

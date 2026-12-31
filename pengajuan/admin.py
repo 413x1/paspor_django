@@ -108,12 +108,12 @@ class PengajuanAdmin(admin.ModelAdmin):
 @admin.register(DokumenTemplate)
 class DokumenTemplateAdmin(admin.ModelAdmin):
     list_display = (
-        "nama", "untuk_pegawai", "untuk_admin_unor", "untuk_admin_bpsdm", "jenis_perjalanan", "kategori",
-        "aktif", "updated_at",
+        "nama", "untuk_pegawai", "untuk_admin_unor", "untuk_admin_bpsdm", "untuk_pelaporan_pdln",
+        "jenis_perjalanan", "kategori", "aktif", "updated_at",
     )
     list_filter = (
-        "aktif", "untuk_pegawai", "untuk_admin_unor", "untuk_admin_bpsdm", "jenis_perjalanan", "kategori",
-        "unit_organisasi",
+        "aktif", "untuk_pegawai", "untuk_admin_unor", "untuk_admin_bpsdm", "untuk_pelaporan_pdln",
+        "jenis_perjalanan", "kategori", "unit_organisasi",
     )
     search_fields = ("nama", "keterangan")
     filter_horizontal = ("unit_organisasi",)

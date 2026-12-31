@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}PASPOR{% endblock %} — Kementerian PU</title>
   <link rel="stylesheet" href="{% static 'vendors/bulma/css/versions/bulma-no-dark-mode.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261019">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261125d">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -22,7 +22,7 @@
   {% if no_hp_kosong %}
     <div class="notification paspor-msg is-warning banner-no-hp">
       {% if user.role == "admin_pakln" %}
-        Nomor HP Anda belum tercatat. <a href="{% url 'profil' %}">Lengkapi di menu Profil →</a>
+        Nomor HP Anda belum tercatat. <a href="{% url 'profil' %}">Lengkapi di menu Profil</a>
       {% else %}
         Nomor HP belum tercatat — hubungi Admin Biro PAKLN.
       {% endif %}
@@ -70,7 +70,7 @@
       <iframe id="docPreviewFrame" title="Pratinjau dokumen" src="about:blank"></iframe>
     </section>
     <footer class="modal-card-foot" style="justify-content:flex-end;">
-      <a id="docPreviewOpen" href="#" target="_blank" rel="noopener" class="button is-small">Buka di tab baru</a>
+      <a id="docPreviewUnduh" href="#" class="button is-small">{% include "partials/_ikon_aksi.html" with nama="unduh" %}Unduh</a>
       <button class="button is-small" data-modal-close>Tutup</button>
     </footer>
   </div>
@@ -108,21 +108,24 @@
   </div>
 </div>
 
+{% if logout_sso %}{{ logout_sso|json_script:"data-logout-sso" }}{% endif %}
 <script src="{% static 'vendors/JQuery/jquery-4.0.0.min.js' %}"></script>
 <script>
   // Dialog generik #pasporDialog — pengganti confirm()/alert() bawaan browser.
   //   pasporConfirm({title, message, confirmText, cancelText, type}) -> Promise<boolean>
   //   pasporAlert({title, message, confirmText, type})               -> Promise<boolean>
-  // type: 'warning' (default konfirmasi), 'danger', 'success' (default alert), 'error', 'info'.
+  // type: 'warning' (default konfirmasi), 'danger', 'success' (default alert), 'error', 'info',
+  //       'keluar' (nada merah seperti 'danger', tetapi berikon pintu keluar, sama dengan tombol Keluar di sidebar).
   (function () {
     var ICONS = {
       warning: '<svg viewBox="0 0 24 24"><line x1="12" y1="7" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
       danger: '<svg viewBox="0 0 24 24"><polyline points="4 7 20 7"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>',
       success: '<svg viewBox="0 0 24 24"><polyline class="dialog-check" points="5 12.5 10 17 19 7"/></svg>',
       error: '<svg viewBox="0 0 24 24"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg>',
-      info: '<svg viewBox="0 0 24 24"><line x1="12" y1="11" x2="12" y2="17"/><line x1="12" y1="7" x2="12.01" y2="7"/></svg>'
+      info: '<svg viewBox="0 0 24 24"><line x1="12" y1="11" x2="12" y2="17"/><line x1="12" y1="7" x2="12.01" y2="7"/></svg>',
+      keluar: '<svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>'
     };
-    var TYPES = 'is-warning is-danger is-success is-error is-info';
+    var TYPES = 'is-warning is-danger is-success is-error is-info is-keluar';
     var resolveFn = null, lastFocus = null;
 
     function open(opts) {
@@ -186,6 +189,27 @@
       $(this).closest('[data-sidebar-group]').toggleClass('is-open');
     });
 
+    // Panah dropdown berbalik (v -> ^) selama daftar pilihan terbuka. CSS tidak bisa mendeteksi status
+    // dropdown bawaan browser, jadi kelas `is-open` dipasang di sini dan dilepas saat daftar tertutup.
+    // Dropdown Bulma: opt-in per halaman lewat kelas `panah-select` pada blok wrap_extra_class (lihat Manajemen User).
+    // "Tampilkan N baris" bawaan DataTables (.dt-length) selalu ikut, di semua halaman bertabel.
+    var SEL_PANAH = '.panah-select .select select, .dt-length select';
+    function targetPanah(el) { var $w = $(el).closest('.select'); return $w.length ? $w : $(el); }
+    $(document)
+      .on('mousedown', SEL_PANAH, function (e) {
+        if (e.which === 1) { targetPanah(this).toggleClass('is-open'); }
+      })
+      .on('change blur', SEL_PANAH, function () { targetPanah(this).removeClass('is-open'); })
+      .on('keydown', SEL_PANAH, function (e) {
+        if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'Tab') { targetPanah(this).removeClass('is-open'); }
+        else if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { targetPanah(this).toggleClass('is-open'); }
+      });
+
+    // Semua tabel DataTables: header kolom yang bisa diurutkan diberi tooltip petunjuk.
+    $(document).on('init.dt', function (e, settings) {
+      $(settings.nTable).find('thead th.dt-orderable-asc, thead th.dt-orderable-desc').not('[title]').attr('title', 'Klik untuk mengurutkan');
+    });
+
     // Dropdown generik berbasis klik: [data-dropdown] (wadah) +
     // [data-dropdown-toggle] (tombol pemicu) + [data-dropdown-panel]
     // (opsional, panel yang klik di dalamnya tidak boleh ikut menutup
@@ -244,10 +268,32 @@
       e.preventDefault();
       var form = $(this).closest('form')[0];
       pasporConfirm({
-        type: 'danger', title: 'Konfirmasi Keluar',
+        type: 'keluar', title: 'Konfirmasi Keluar',
         message: 'Apakah Anda yakin ingin keluar dari akun ini?', confirmText: 'Keluar',
-      }).then(function (ok) { if (ok) { form.submit(); } });
+      }).then(function (ok) { if (ok) { keluar(form); } });
     });
+
+    // Sesi yang masuk lewat SSO PU juga keluar dari SSO (Pedoman SSO PU): halaman logout SSO
+    // dibuka di popup; setelah pengguna mengonfirmasi, popup mengirim "SSOWindowClose" dan
+    // barulah sesi PASPOR diakhiri. Pesan hanya diterima dari origin SSO dan dari popup ini.
+    // Popup diblokir -> form dikirim biasa; server mengakhiri sesi lalu mengalihkan jendela
+    // ini ke halaman logout SSO. Popup ditutup/Batal -> tetap masuk (logout dibatalkan).
+    var dataLogoutSso = (function () {
+      var el = document.getElementById('data-logout-sso');
+      return el ? JSON.parse(el.textContent) : null;
+    })();
+    function keluar(form) {
+      if (!dataLogoutSso) { form.submit(); return; }
+      var popup = window.open(dataLogoutSso.url, 'paspor_logout_sso', 'popup,width=520,height=640');
+      if (!popup) { form.submit(); return; }
+      window.addEventListener('message', function terima(ev) {
+        if (ev.origin !== dataLogoutSso.origin || ev.source !== popup || ev.data !== 'SSOWindowClose') { return; }
+        window.removeEventListener('message', terima);
+        if (!popup.closed) { popup.close(); }
+        $('<input type="hidden" name="sso_selesai" value="1">').appendTo(form);
+        form.submit();
+      });
+    }
 
     // Konfirmasi deklaratif: pasang data-confirm="Pesan…" pada <form> atau
     // pada tombol submit-nya (opsional: data-confirm-title, data-confirm-ok,
@@ -292,17 +338,35 @@
     }
 
     // Pratinjau dokumen di dalam modal (tanpa membuka tab baru)
+    // Ikon mata pada tombol "Lihat"/"Pratinjau" berkedip saat diklik sebagai tanda dokumen sedang dibuka;
+    // pratinjau dibuka sesaat kemudian agar kedipannya sempat terlihat.
+    $(document).on('animationend', '.ikon-mata', function () { this.classList.remove('is-kedip'); });
     $(document).on('click', '[data-doc-preview]', function (e) {
       e.preventDefault();
-      var url = $(this).data('doc-preview');
-      // Untuk PDF: sembunyikan panel thumbnail/bookmark bawaan viewer.
+      var $pemicu = $(this);
+      var ikon = $pemicu.find('.ikon-mata').get(0);
+      var url = $pemicu.data('doc-preview');
+      // Untuk PDF: pratinjau hanya-lihat. Sembunyikan toolbar bawaan penampil (di Edge toolbar memuat alat
+      // gambar, sorot, dan teks yang membuat dokumen tampak bisa diedit), panel thumbnail/bookmark, dan status bar.
+      // Dokumen utuh diunduh sebagai attachment lewat tombol "Unduh" (URL `data-doc-unduh`), tidak dibuka di tab baru.
       var frameUrl = /\.pdf($|\?)/i.test(url)
-        ? url + (url.indexOf('#') === -1 ? '#' : '&') + 'toolbar=1&navpanes=0&statusbar=0&view=FitH'
+        ? url + (url.indexOf('#') === -1 ? '#' : '&') + 'toolbar=0&navpanes=0&statusbar=0&view=FitH'
         : url;
-      $('#docPreviewTitle').text($(this).data('doc-title') || 'Pratinjau Dokumen');
-      $('#docPreviewFrame').attr('src', frameUrl);
-      $('#docPreviewOpen').attr('href', url);
-      $('#docPreviewModal').addClass('is-active');
+      function bukaPratinjau() {
+        $('#docPreviewTitle').text($pemicu.data('doc-title') || 'Pratinjau Dokumen');
+        $('#docPreviewFrame').attr('src', frameUrl);
+        var unduh = $pemicu.attr('data-doc-unduh');
+        $('#docPreviewUnduh').attr('href', unduh || '#').toggle(!!unduh);
+        $('#docPreviewModal').addClass('is-active');
+      }
+      if (ikon && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        ikon.classList.remove('is-kedip');
+        void ikon.getBoundingClientRect();   // mulai ulang animasi bila diklik berulang
+        ikon.classList.add('is-kedip');
+        setTimeout(bukaPratinjau, 220);
+      } else {
+        bukaPratinjau();
+      }
     });
 
     // Unggah dokumen otomatis begitu berkas dipilih (halaman Unggah Dokumen
@@ -319,11 +383,35 @@
       // Jangan disable input file sebelum submit — browser tidak akan
       // menyertakan field yang disabled ke body POST, sehingga upload
       // gagal validasi (field "file" kosong).
-      $form.find('.doc-upload-submit').text('Mengunggah…').prop('disabled', true);
-      $form.find('.file-cta .file-label').text('Mengunggah…');
+      var $tombol = $form.find('.doc-upload-submit'), $label = $form.find('.file-cta .file-label');
+      if ($tombol.data('teks-awal') === undefined) { $tombol.data('teks-awal', $tombol.text()); }
+      if ($label.data('teks-awal') === undefined) { $label.data('teks-awal', $label.text()); }
+      $tombol.text('Mengunggah…').prop('disabled', true);
+      $label.text('Mengunggah…');
       $fileInput.prop('readonly', true);
       $form.trigger('submit');
     }
+
+    // Kembalikan komponen unggah ke keadaan semula: dipakai saat halaman dipulihkan dari cache Back/Forward
+    // (Edge/Chrome memulihkan DOM apa adanya, termasuk label "Mengunggah…" yang menggantung) dan saat berkas batal.
+    function pulihkanFormUnggah($form) {
+      var $tombol = $form.find('.doc-upload-submit'), $label = $form.find('.file-cta .file-label');
+      if ($tombol.data('teks-awal') !== undefined) { $tombol.text($tombol.data('teks-awal')); }
+      if ($label.data('teks-awal') !== undefined) { $label.text($label.data('teks-awal')); }
+      $tombol.prop('disabled', false);
+      $form.find('.doc-file-input').prop('readonly', false).val('');
+      var $info = $form.closest('.doc-row').find('.info p').first();
+      if ($info.data('html-awal') !== undefined) { $info.html($info.data('html-awal')); }
+    }
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted) { $('form:has(.doc-file-input)').each(function () { pulihkanFormUnggah($(this)); }); }
+    });
+
+    // Kosongkan pilihan berkas SEBELUM dialog pilih berkas dibuka (tombol "Ganti"/"Unggah" maupun papan ketik).
+    // Event `change` hanya terpicu bila nilai input berubah; tanpa pengosongan ini, memilih ulang berkas yang
+    // SAMA (mis. setelah unggahan sebelumnya tertahan atau dibatalkan) tidak memicu apa pun, sehingga
+    // pengguna merasa tombol "Ganti" tidak berfungsi (paling sering terlihat di Edge/Chromium).
+    $(document).on('click', '.doc-file-input', function () { this.value = ''; });
 
     // Unggahan hanya PDF: periksa ekstensi dan tipe berkas SEBELUM apa pun diproses. Berkas
     // yang salah dibatalkan (input dikosongkan) disertai pemberitahuan. Server tetap
@@ -387,6 +475,14 @@
       if (!this.files || !this.files.length) { return; }
       if (!berkasPdfValid(this)) { return; }
 
+      // Tampilkan segera nama dan ukuran berkas yang dipilih pada keterangan baris dokumen.
+      var $info = $form.closest('.doc-row').find('.info p').first();
+      if ($info.length) {
+        if ($info.data('html-awal') === undefined) { $info.data('html-awal', $info.html()); }
+        var kb = Math.max(1, Math.round(this.files[0].size / 1024));
+        $info.text('Berkas dipilih: ' + this.files[0].name + ' (' + kb + ' KB)');
+      }
+
       var jenis = $form.find('input[name="jenis"]').val();
       // Registri persyaratan menandai baris yang butuh Tanggal Surat lewat
       // atribut data-tanggal-surat (partials/_dokumen_tahap.html); daftar
@@ -416,7 +512,7 @@
     // padahal belum diunggah.
     function batalTanggalSurat() {
       if (!$formMenungguTanggalSurat) { return; }
-      $formMenungguTanggalSurat.find('.doc-file-input').val('').prop('readonly', false);
+      pulihkanFormUnggah($formMenungguTanggalSurat);
       $formMenungguTanggalSurat = null;
     }
     $(document).on('click', '#tanggalSuratModal .modal-background, #tanggalSuratModal [data-modal-close]', batalTanggalSurat);
@@ -524,14 +620,15 @@
 
       $control.on('click', function (e) {
         e.stopPropagation();
-        $('.multiselect-panel.is-active').not($panel).removeClass('is-active');
+        $('.multiselect-panel.is-active').not($panel).removeClass('is-active').closest('.multiselect').removeClass('is-open');
         $panel.toggleClass('is-active');
+        $wrap.toggleClass('is-open', $panel.hasClass('is-active'));
         if ($panel.hasClass('is-active')) { $search.val('').trigger('input').focus(); }
       });
       $panel.on('click', function (e) { e.stopPropagation(); });
     }
     $('select[data-multiselect]').each(function () { initMultiselect($(this)); });
-    $(document).on('click', function () { $('.multiselect-panel.is-active').removeClass('is-active'); });
+    $(document).on('click', function () { $('.multiselect-panel.is-active').removeClass('is-active').closest('.multiselect').removeClass('is-open'); });
 
     // Penanda wajib: tambahkan "*" merah pada label setiap isian ber-atribut
     // `required` (Django memasangnya otomatis untuk field wajib) atau

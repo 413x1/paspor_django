@@ -74,6 +74,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.humanize",
+    "django_ratelimit",  # pembatas percobaan login (accounts/pembatas_login.py)
 
     # Aplikasi PASPOR
     "paspor",
@@ -82,6 +83,7 @@ INSTALLED_APPS = [
     "notifications",
     "logs",
     "fileupload",
+    "clients",
 ]
 
 MIDDLEWARE = [
@@ -92,6 +94,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "accounts.middleware.PembatasLoginMiddleware",  # blokir sementara IP setelah 5x login gagal
     "accounts.middleware.PeranAktifMiddleware",  # peran aktif user ber-role ganda
     "django.contrib.messages.middleware.MessageMiddleware",
     "paspor.middleware.UnggahDitolakMiddleware",  # unggahan bukan-PDF -> status 400
@@ -119,6 +122,7 @@ TEMPLATES = [
                 "pengajuan.context_processors.badge_sidebar",
                 "pengajuan.context_processors.breadcrumbs",
                 "accounts.context_processors.status_profil",
+                "accounts.context_processors.logout_sso",
             ],
         },
     },
@@ -240,21 +244,36 @@ PINTAR_API_URL = env("PINTAR_API_URL", "")
 PINTAR_API_TOKEN = env("PINTAR_API_TOKEN", "")
 PINTAR_API_TIMEOUT = int(env("PINTAR_API_TIMEOUT", "5"))
 
-# Integrasi e-HRM (data kepegawaian, email & nomor HP) — kosong = pakai data
-# stub lokal (paspor/integrasi/ehrm.py). Lihat IMPROVEMENT_PLAN_19102026.MD §9.2.
-EHRM_API_URL = env("EHRM_API_URL", "")
-EHRM_API_TOKEN = env("EHRM_API_TOKEN", "")
-EHRM_TIMEOUT = int(env("EHRM_TIMEOUT", "5"))
+# Integrasi e-HRM lewat API Gateway PU (data kepegawaian, email & nomor HP). EHRM_ENABLED=False
+# atau konfigurasi belum lengkap = e-HRM tidak dihubungi dan dipakai data stub lokal (paspor/integrasi/ehrm.py).
+# Lihat MEKANISME_LOGIN.MD §3.5.
+EHRM_ENABLED = env("EHRM_ENABLED", "False") == "True"
+EHRM_LOGIN_URL = env("EHRM_LOGIN_URL", "")
+EHRM_EMAIL = env("EHRM_EMAIL", "")
+EHRM_PASSWORD = env("EHRM_PASSWORD", "")                       # hanya dari environment/.env
+EHRM_API_KEY = env("EHRM_API_KEY", "")                         # hanya dari environment/.env
+EHRM_PEGAWAI_API_URL = env("EHRM_PEGAWAI_API_URL", "")
+EHRM_TIMEOUT = int(env("EHRM_TIMEOUT", "10"))                  # detik, per permintaan
 
-# Login SSO (IMPROVEMENT_PLAN_19102026.MD §9.1). Adaptor protokol menunggu Q1;
-# selama SSO_ENABLED=False dan DEBUG=True tersedia stub pilih-NIP di /login/sso/.
+# Login SSO Kementerian PU: OAuth 2.0 Authorization Code (Pedoman Teknis SSO PU v1.0),
+# lihat MEKANISME_LOGIN.MD §3 & §8. Selama SSO_ENABLED=False dan DEBUG=True tersedia stub
+# pilih-NIP di /login/sso/. Tahap lokal: SSO_BASE_URL menunjuk server SSO tiruan
+# (tools/sso_tiruan/), bukan sso.pu.go.id. Kelengkapan diperiksa `manage.py check`
+# (accounts/checks.py).
 SSO_ENABLED = env("SSO_ENABLED", "False") == "True"
-SSO_PROTOCOL = env("SSO_PROTOCOL", "oidc")
-SSO_ISSUER_URL = env("SSO_ISSUER_URL", "")
+SSO_BASE_URL = env("SSO_BASE_URL", "").rstrip("/")             # mis. https://sso.pu.go.id
 SSO_CLIENT_ID = env("SSO_CLIENT_ID", "")
-SSO_CLIENT_SECRET = env("SSO_CLIENT_SECRET", "")
-SSO_NIP_CLAIM = env("SSO_NIP_CLAIM", "nip")
-SSO_SCOPES = env("SSO_SCOPES", "openid profile email")
+SSO_CLIENT_SECRET = env("SSO_CLIENT_SECRET", "")               # hanya dari environment/.env
+SSO_REDIRECT_URI = env("SSO_REDIRECT_URI", "")                 # harus sama dengan yang didaftarkan
+SSO_POST_LOGOUT_REDIRECT_URI = env("SSO_POST_LOGOUT_REDIRECT_URI", "")
+SSO_SCOPES = env("SSO_SCOPES", "email profile roles offline_access")
+SSO_TIMEOUT = int(env("SSO_TIMEOUT", "10"))                    # detik, untuk token & userinfo
+SSO_PKCE = env("SSO_PKCE", "False") == "True"                  # aktifkan bila didukung SSO PU
+# Logout SSO dibuka di popup yang mengirim postMessage("SSOWindowClose") ke jendela PASPOR.
+# COOP bawaan Django ("same-origin") memutus hubungan popup lintas situs dengan pembukanya,
+# sehingga pesan itu tidak pernah sampai. "same-origin-allow-popups" tetap mengisolasi PASPOR
+# dari jendela yang membukanya, tetapi mengizinkan popup yang dibuka PASPOR.
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups" if SSO_ENABLED else "same-origin"
 
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
@@ -366,6 +385,34 @@ REDIS_DB = env("REDIS_DB", "0")
 REDIS_PASSWORD = env("REDIS_PASSWORD", "")
 _redis_auth = f":{quote(REDIS_PASSWORD, safe='')}@" if REDIS_PASSWORD else ""
 CELERY_BROKER_URL = env("CELERY_BROKER_URL") or f"redis://{_redis_auth}{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}"
+
+# ---------------------------------------------------------------------------
+# Cache & pembatas login (accounts/pembatas_login.py)
+# ---------------------------------------------------------------------------
+# Penghitung login gagal & daftar blokir IP disimpan di cache. Produksi WAJIB
+# Redis agar berlaku lintas worker Gunicorn (LocMem = per proses). Bawaan:
+# "redis" bila DEBUG=False, "locmem" bila DEBUG=True; timpa dengan DJANGO_CACHE_BACKEND.
+CACHE_BACKEND = env("DJANGO_CACHE_BACKEND", "locmem" if DEBUG else "redis")
+CACHE_REDIS_DB = env("CACHE_REDIS_DB", "1")  # DB terpisah dari broker Celery (REDIS_DB)
+if CACHE_BACKEND == "redis":
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": f"redis://{_redis_auth}{REDIS_HOST}:{REDIS_PORT}/{CACHE_REDIS_DB}",
+            "KEY_PREFIX": "paspor",
+            "OPTIONS": {"socket_connect_timeout": 3, "socket_timeout": 3},
+        }
+    }
+    # RedisCache bawaan Django mendukung incr atomik, hanya tidak ada di daftar resmi django-ratelimit.
+    SILENCED_SYSTEM_CHECKS = ["django_ratelimit.W001"]
+else:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+    # LocMem hanya untuk pengembangan satu proses (penghitung tidak dibagi antar worker).
+    SILENCED_SYSTEM_CHECKS = ["django_ratelimit.E003", "django_ratelimit.W001"]
+RATELIMIT_USE_CACHE = "default"
+LOGIN_BATAS_GAGAL = int(env("LOGIN_BATAS_GAGAL", "5"))        # kali gagal per IP + username sebelum diblokir
+LOGIN_BATAS_GAGAL_IP = int(env("LOGIN_BATAS_GAGAL_IP", "20"))  # kali gagal per IP (semua username), tidak direset login berhasil
+LOGIN_DURASI_BLOKIR = int(env("LOGIN_DURASI_BLOKIR", "600"))  # detik (10 menit)
 CELERY_TIMEZONE = TIME_ZONE                       # Asia/Jakarta: jam jadwal Beat dibaca sebagai WIB
 CELERY_TASK_IGNORE_RESULT = True                  # status dicatat di tabel sendiri (EmailLog), bukan result backend
 CELERY_TASK_ACKS_LATE = True                      # pesan dianggap selesai setelah task sukses

@@ -302,6 +302,16 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
     box-shadow var(--duration-fast) var(--ease-apple), opacity var(--duration-fast) var(--ease-apple);
 }
 .button:active:not(:disabled) { transform: scale(.96); }
+/* Ikon mata tombol "Lihat"/"Pratinjau" (partials/_ikon_mata.html). Berkedip saat diklik: kelas `is-kedip`
+   dipasang oleh skrip pratinjau dokumen di base.html. */
+.ikon-mata {
+  width: 1.25em; height: 1.25em; margin-right: 6px; flex-shrink: 0; vertical-align: -.25em;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  transform-origin: center;
+}
+@keyframes kedip-mata { 0%, 100% { transform: scaleY(1); } 40%, 55% { transform: scaleY(.08); } }
+.ikon-mata.is-kedip { animation: kedip-mata 450ms var(--ease-apple-in-out); }
+@media (prefers-reduced-motion: reduce) { .ikon-mata.is-kedip { animation: none; } }
 .checkbox, .radio, a.navbar-item, .navbar-link, .dt-paging-button, .jenis-option {
   transition: transform var(--duration-instant) var(--ease-apple), background-color var(--duration-fast) var(--ease-apple),
     color var(--duration-fast) var(--ease-apple);
@@ -419,7 +429,25 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 .input:focus, .textarea:focus, .select select:focus {
   border-color: var(--teal); box-shadow: 0 0 0 2px rgba(36, 129, 155, .25);
 }
-.select:not(.is-multiple):not(.is-loading)::after { border-color: var(--teal); }
+.select:not(.is-multiple):not(.is-loading)::after {
+  border-color: var(--teal);
+  /* Dua keadaan memakai daftar fungsi transform yang sama (translateY lalu rotate) agar diinterpolasi per fungsi:
+     putaran tepat 180 derajat searah jarum jam, tanpa lompatan posisi di awal atau akhir animasi. */
+  transform: translateY(0) rotate(-45deg);
+  transition: transform var(--duration-slow) var(--ease-apple-in-out);
+  will-change: transform;
+}
+/* Kelas `is-open` dipasang lewat JS saat daftar pilihan terbuka: panah v berputar setengah putaran menjadi ^.
+   translateY(.3375em) = selisih margin-top lama (-.4375em menjadi -.1em) yang menjaga panah tetap di tengah
+   tinggi kolom, tetapi kini ikut dianimasikan bersama putarannya (margin-top tidak ikut bertransisi). */
+@supports selector(select:open) and selector(:has(a)) {
+  /* Status daftar dibaca langsung dari browser (`:open`): tetap benar walau daftar ditutup lewat Escape atau klik di luar. */
+  .select:has(> select:open):not(.is-multiple):not(.is-loading)::after { transform: translateY(.3375em) rotate(135deg); }
+}
+@supports not (selector(select:open) and selector(:has(a))) {
+  /* Browser lama: kelas `is-open` yang dipasang JS di base.html. */
+  .select.is-open:not(.is-multiple):not(.is-loading)::after { transform: translateY(.3375em) rotate(135deg); }
+}
 .field:not(:last-child) { margin-bottom: 16px; }
 .column .field, .column .control { width: 100%; }
 .field .help.is-danger, .errorlist { color: var(--red); font-size: 13px; margin: 4px 0 0; padding: 0; list-style: none; }
@@ -515,13 +543,34 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 }
 .dt-toolbar .dt-length { font-size: 13px; color: var(--slate-600); }
 .dt-toolbar .dt-length select.dt-input {
-  border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
-  font-size: 13px; color: var(--slate-900); margin: 0 4px;
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 30px 6px 10px;
+  font-size: 13px; color: var(--slate-900); margin: 0 4px; cursor: pointer;
+  /* Panah bawaan browser diganti panah gambar agar bisa berbalik (v -> ^) saat daftar terbuka. */
+  appearance: none; -webkit-appearance: none; background-color: var(--white);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpolyline points='1.5,1.5 6,6 10.5,1.5' fill='none' stroke='%2324819b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpolyline points='1.5,6.5 6,2 10.5,6.5' fill='none' stroke='%2324819b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center, right 10px center;
+  background-size: 11px 7px, 11px 0;   /* hanya panah bawah yang terlihat saat tertutup */
+  transition: background-size var(--duration-slow) var(--ease-apple-in-out);
+}
+/* Kelas `is-open` dipasang lewat JS (base.html) selama daftar pilihan terbuka: panah bawah mengecil,
+   panah atas membesar, sehingga tampak membalik secara halus. */
+@supports selector(select:open) {
+  .dt-toolbar .dt-length select.dt-input:open { background-size: 11px 0, 11px 7px; }
+}
+@supports not selector(select:open) {
+  .dt-toolbar .dt-length select.dt-input.is-open { background-size: 11px 0, 11px 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .select:not(.is-multiple):not(.is-loading)::after, .dt-toolbar .dt-length select.dt-input { transition: none; }
 }
 .dt-toolbar .dt-search { font-size: 13px; color: var(--slate-600); }
 .dt-toolbar .dt-search input.dt-input {
   border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px;
   font-size: 13.5px; color: var(--slate-900); min-width: 220px; margin-left: 6px;
+}
+.dt-toolbar .dt-search input.dt-input.dt-cari {
+  min-width: 290px; padding-left: 38px;
+  background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a8194' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 13px center / 15px 15px;
 }
 .dt-toolbar .dt-input:focus {
   outline: none; border-color: var(--teal); box-shadow: 0 0 0 2px rgba(36, 129, 155, .25);
@@ -530,6 +579,23 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 .table.data-table th .dt-column-order { margin-left: 6px; opacity: .5; }
 .table.data-table th.dt-ordering-asc .dt-column-order,
 .table.data-table th.dt-ordering-desc .dt-column-order { opacity: 1; }
+/* Panah urut yang jelas untuk SEMUA tabel DataTables. Bawaan DataTables hanya ~6% opasitas (0,125 x 0,5 dari aturan di
+   atas) sehingga menyatu dengan latar header. Panah kolom yang bisa diurutkan berwarna teal, panah arah yang sedang
+   aktif navy penuh, dan header memberi umpan balik saat disorot (lapisan transparan, cocok di latar header apa pun).
+   Selector memakai prefix .dt-container agar lebih kuat daripada aturan bawaan dataTables.min.css. */
+.dt-container table.dataTable thead>tr>th .dt-column-order { opacity: 1; }
+.dt-container table.dataTable thead>tr>th.dt-orderable-asc span.dt-column-order::before,
+.dt-container table.dataTable thead>tr>th.dt-orderable-desc span.dt-column-order::after { color: var(--teal); opacity: .6; }
+.dt-container table.dataTable thead>tr>th.dt-ordering-asc span.dt-column-order::before,
+.dt-container table.dataTable thead>tr>th.dt-ordering-desc span.dt-column-order::after { color: var(--navy-900); opacity: 1; }
+.dt-container table.dataTable thead>tr>th.dt-orderable-asc, .dt-container table.dataTable thead>tr>th.dt-orderable-desc {
+  transition: box-shadow var(--duration-fast) var(--ease-apple), color var(--duration-fast) var(--ease-apple);
+}
+.dt-container table.dataTable thead>tr>th.dt-orderable-asc:hover, .dt-container table.dataTable thead>tr>th.dt-orderable-desc:hover {
+  box-shadow: inset 0 0 0 999px rgba(36, 129, 155, .10); color: var(--navy-900);
+}
+.dt-container table.dataTable thead>tr>th.dt-orderable-asc:hover span.dt-column-order::before,
+.dt-container table.dataTable thead>tr>th.dt-orderable-desc:hover span.dt-column-order::after { opacity: 1; }
 .dt-footer {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; flex-wrap: wrap; padding: 16px 18px; border-top: 1px solid var(--line);
@@ -541,8 +607,15 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
   border: 1px solid var(--line); border-radius: 8px; background: var(--white);
   color: var(--slate-600); font-size: 12.5px; font-weight: 700; cursor: pointer;
 }
-.dt-footer .dt-paging-button:hover:not(.disabled):not(.current) { background: var(--bg); color: var(--slate-900); }
-.dt-footer .dt-paging-button.current { background: var(--navy-900); border-color: var(--navy-900); color: var(--white); }
+/* CSS bawaan DataTables (dataTables.min.css, dimuat setelah style.css) memberi teks putih !important + border hitam
+   saat hover, dan menimpa gaya halaman aktif. Selector diperkuat (.dt-container) agar gaya proyek yang menang. */
+.dt-container .dt-footer .dt-paging .dt-paging-button:hover:not(.disabled):not(.current) {
+  background: var(--bg); color: var(--slate-900) !important; border-color: var(--slate-400); box-shadow: none;
+}
+.dt-container .dt-footer .dt-paging .dt-paging-button.current,
+.dt-container .dt-footer .dt-paging .dt-paging-button.current:hover {
+  background: var(--navy-900); border-color: var(--navy-900); color: var(--white) !important;
+}
 .dt-footer .dt-paging-button.disabled { color: var(--slate-400); cursor: default; opacity: .5; }
 .dt-processing { color: var(--slate-600); font-size: 13px; }
 /* Kolom checkbox seleksi batch pada tabel */
@@ -578,7 +651,7 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 .table-head-menu a.navbar-item:hover { background: var(--tab-active-bg); color: var(--navy-900); }
 @media (max-width: 640px) {
   .dt-toolbar, .dt-footer { flex-direction: column; align-items: stretch; }
-  .dt-toolbar .dt-search input.dt-input { min-width: 0; width: 100%; }
+  .dt-toolbar .dt-search input.dt-input, .dt-toolbar .dt-search input.dt-input.dt-cari { min-width: 0; width: 100%; }
 }
 
 /* ---------- Baris dokumen ---------- */
@@ -598,6 +671,16 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
   display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; white-space: nowrap;
 }
 .table-actions .button { flex-shrink: 0; padding-left: 10px; padding-right: 10px; }
+/* Tombol aksi berikon (is-ikon) dirapatkan sedikit agar lebar kolom Aksi setara dengan tombol beremoji sebelumnya
+   (empat tombol tetap muat di layar 1280px tanpa menggeser tabel). */
+.table-actions.is-ikon { gap: 5px; }
+.table-actions.is-ikon .button { padding-left: 8px; padding-right: 8px; }
+.table-actions.is-ikon .ikon-aksi { width: 1.1em; height: 1.1em; margin-right: 5px; }
+/* Ikon garis pada tombol aksi tabel (partials/_ikon_aksi.html): ukuran mengikuti teks, warna mengikuti tombol. */
+.ikon-aksi {
+  width: 1.2em; height: 1.2em; margin-right: 6px; flex-shrink: 0; vertical-align: -.22em;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
 
 /* ---------- Timeline (monitor progres) ---------- */
 .timeline { list-style: none; margin: 0; padding: 0; }
@@ -668,6 +751,9 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 .tag.bko-status { font-size: 11.5px; font-weight: 600; background: var(--blue-bg); color: var(--navy-900); }
 .tag.bko-status.is-diunggah { background: var(--green-bg); color: var(--green); }
 .tag.bko-status.is-ditutup { background: var(--gold-bg); color: var(--gold-dark); }
+/* Penanda jalur Surat Tugas Pimpinan Unor (PDLN Tipe 2) pada tabel dasbor. */
+.tag.st-status { font-size: 11.5px; font-weight: 600; background: var(--blue-bg); color: var(--navy-900); }
+.tag.st-status.is-dikembalikan { background: var(--gold-bg); color: var(--gold-dark); }
 
 /* Dua card bersebelahan (halaman Pratinjau Admin Unor / Biro PAKLN) */
 .preview-split {
@@ -676,6 +762,37 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 }
 .preview-split > .box { margin-bottom: 0; }
 .preview-split > :only-child { grid-column: 1 / -1; }
+/* Kolom yang menumpuk beberapa kotak di dalam .preview-split (Pratinjau Admin Unor: kolom kanan). */
+.preview-kolom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; min-width: 0; }
+.preview-kolom > .box { margin-bottom: 0; }
+
+/* Tombol kembali bergaya (partials/_tombol_kembali.html): chip bulat berisi panah + teks dua baris. Saat disorot, chip
+   terisi warna dan panah bergeser sedikit ke kiri untuk menegaskan arah "kembali". */
+.tombol-kembali {
+  display: inline-flex; align-items: center; gap: 10px; padding: 6px 16px 6px 7px; flex-shrink: 0;
+  background: var(--white); border: 1px solid var(--line); border-radius: 12px; color: var(--navy-900); line-height: 1.15;
+  transition: border-color var(--duration-fast) var(--ease-apple), box-shadow var(--duration-fast) var(--ease-apple);
+}
+.tombol-kembali-ikon {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--blue-bg); color: var(--teal);
+  transition: background-color var(--duration-fast) var(--ease-apple), color var(--duration-fast) var(--ease-apple);
+}
+.tombol-kembali-ikon svg {
+  width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform var(--duration-fast) var(--ease-apple);
+}
+.tombol-kembali-teks { display: flex; flex-direction: column; text-align: left; }
+.tombol-kembali-teks small { font-size: 11px; font-weight: 600; color: var(--slate-600); }
+.tombol-kembali-teks strong { font-size: 13.5px; font-weight: 700; }
+.tombol-kembali:hover, .tombol-kembali:focus-visible { border-color: var(--teal); color: var(--navy-900); box-shadow: 0 2px 8px rgba(29, 53, 87, .10); }
+.tombol-kembali:hover .tombol-kembali-ikon, .tombol-kembali:focus-visible .tombol-kembali-ikon { background: var(--teal); color: var(--white); }
+.tombol-kembali:hover .tombol-kembali-ikon svg, .tombol-kembali:focus-visible .tombol-kembali-ikon svg { transform: translateX(-2px); }
+.tombol-kembali:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .tombol-kembali, .tombol-kembali-ikon, .tombol-kembali-ikon svg { transition: none; }
+  .tombol-kembali:hover .tombol-kembali-ikon svg, .tombol-kembali:focus-visible .tombol-kembali-ikon svg { transform: none; }
+}
 @media (max-width: 1100px) { .preview-split { grid-template-columns: 1fr; } }
 
 /* ---------- Modal — animasi masuk/keluar (berlaku untuk semua .modal) ----------
@@ -743,7 +860,7 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
   width: 32px; height: 32px; fill: none; stroke: currentColor;
   stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
 }
-.paspor-dialog.is-danger .dialog-icon, .paspor-dialog.is-error .dialog-icon { --dialog-tone: var(--red-strong); --dialog-tone-bg: var(--red-bg); }
+.paspor-dialog.is-danger .dialog-icon, .paspor-dialog.is-error .dialog-icon, .paspor-dialog.is-keluar .dialog-icon { --dialog-tone: var(--red-strong); --dialog-tone-bg: var(--red-bg); }
 .paspor-dialog.is-success .dialog-icon { --dialog-tone: var(--green); --dialog-tone-bg: var(--green-bg); }
 .paspor-dialog.is-info .dialog-icon { --dialog-tone: var(--teal); --dialog-tone-bg: var(--blue-bg); }
 /* Centang sukses digambar (stroke animation) saat dialog muncul. */
@@ -753,7 +870,7 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 .paspor-dialog .dialog-actions { display: flex; gap: 8px; justify-content: center; }
 .paspor-dialog .dialog-actions .button { min-width: 110px; font-weight: 700; }
 #pasporDialog .dialog-ok { background: var(--navy-900); border-color: var(--navy-900); color: var(--white); }
-#pasporDialog.is-danger .dialog-ok, #pasporDialog.is-error .dialog-ok { background: var(--red-strong); border-color: var(--red-strong); }
+#pasporDialog.is-danger .dialog-ok, #pasporDialog.is-error .dialog-ok, #pasporDialog.is-keluar .dialog-ok { background: var(--red-strong); border-color: var(--red-strong); }
 #pasporDialog.is-success .dialog-ok { background: var(--green); border-color: var(--green); }
 #pasporDialog .dialog-ok:hover, #pasporDialog .dialog-ok:focus { color: var(--white); filter: brightness(1.08); }
 @media (prefers-reduced-motion: reduce) {
@@ -791,6 +908,24 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 .login-card form { text-align: left; }
 .login-card .field:not(:last-child) { margin-bottom: 16px; }
 .login-card .helptext { text-align: center; margin-top: 14px; }
+/* Kolom password dengan tombol mata (lihat/sembunyikan password). Tombol berada di dalam kolom, di kanan. */
+.password-control { position: relative; }
+.password-control .input { padding-right: 46px; }
+/* Edge menambahkan tombol mata bawaan di input password; disembunyikan agar tidak ada dua ikon. */
+.password-control .input::-ms-reveal, .password-control .input::-ms-clear { display: none; }
+.password-toggle {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 46px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 0 8px 8px 0; background: transparent; color: var(--slate-400); cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-apple);
+}
+.password-toggle:hover { color: var(--slate-900); }
+.password-toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; color: var(--slate-900); }
+.password-toggle svg {
+  width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.password-toggle .ikon-sembunyi, .password-toggle.is-aktif .ikon-tampil { display: none; }
+.password-toggle.is-aktif .ikon-sembunyi { display: block; }
 .login-error {
   background: var(--red-bg); color: var(--red); border-radius: 8px; padding: 10px 14px; font-size: 13px;
   margin-bottom: 16px;
@@ -804,11 +939,22 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
   background: var(--bg); color: var(--slate-600); border: 1px solid var(--line);
 }
 .notif-bell:hover { background: var(--white); color: var(--slate-900); }
+/* Badge jumlah notifikasi. Sebelumnya `line-height: 18px` di dalam ruang isi 14px (tinggi 18px dikurangi dua border
+   2px) mendorong angka sekitar 2,5px ke bawah. Cadangan: angka dipusatkan dengan flexbox. Posisi (-4px) menempatkan pusat
+   badge tepat di tepi lingkaran lonceng pada sudut 45 derajat kanan-atas. */
 .notif-badge {
-  position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px;
-  border-radius: 999px; background: var(--red-strong); color: var(--white);
-  font-size: 10px; font-weight: 800; line-height: 18px; text-align: center;
-  border: 2px solid var(--white);
+  position: absolute; top: -4px; right: -4px; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px 1px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 999px; background: var(--red-strong); color: var(--white); border: 2px solid var(--white);
+  font-size: 11px; font-weight: 800; line-height: 1; letter-spacing: 0; font-variant-numeric: tabular-nums;
+}
+/* Browser yang mendukung `text-box`: angka dipusatkan menurut TINGGI ANGKA (cap) sehingga tepat di tengah apa pun
+   fontnya; font sistem seperti Segoe UI menempatkan angka sedikit lebih rendah dari tengah kotak barisnya. */
+@supports (text-box: trim-both cap alphabetic) {
+  .notif-badge {
+    display: block; text-align: center; text-box: trim-both cap alphabetic;
+    padding: calc((16px - 1cap) / 2) 5px 0;
+  }
 }
 
 /* Avatar ikon bulat per level — dipakai di dropdown, halaman "Lihat Semua", dan toast */
@@ -949,8 +1095,14 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 .multiselect-caret {
   display: block; width: 0.625em; height: 0.625em; flex-shrink: 0;
   border: 0.125em solid var(--teal); border-right: 0; border-top: 0;
-  transform: rotate(-45deg); margin-top: -0.2em;
+  /* Sama dengan panah dropdown biasa: daftar transform identik di dua keadaan agar putarannya halus. */
+  margin-top: -0.2em; transform: translateY(0) rotate(-45deg);
+  transition: transform var(--duration-slow) var(--ease-apple-in-out);
 }
+/* `is-open` dipasang JS (base.html) pada .multiselect selama panel terbuka: panah v berputar setengah putaran menjadi ^.
+   translateY(.35em) (diukur di browser) menjaga panah tetap di tinggi yang sama setelah diputar. */
+.multiselect.is-open .multiselect-caret { transform: translateY(.35em) rotate(135deg); }
+@media (prefers-reduced-motion: reduce) { .multiselect-caret { transition: none; } }
 .multiselect-panel {
   display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30;
   background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
@@ -996,6 +1148,37 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 .badge-auto.is-optional { background: var(--neutral-bg); color: var(--slate-600); }
 .tab-bar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
 .tab-bar .button.is-active { background: var(--navy-900); border-color: var(--navy-900); color: var(--white); }
+/* Kartu bertab (gaya map/folder): strip tab di atas, tab aktif menyatu dengan isi.
+   Pakai untuk memecah beberapa form/kartu satu halaman (mis. Manajemen User). */
+.tab-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 20px; }
+.tab-card-nav {
+  display: flex; gap: 2px; padding: 8px 8px 0; background: var(--bg);
+  /* Garis bawah strip sebagai inset shadow (bukan border) supaya tertutup tab
+     aktif — border akan ikut terpotong oleh overflow-x. */
+  box-shadow: inset 0 -1px 0 var(--line); border-radius: var(--radius) var(--radius) 0 0;
+  overflow-x: auto; scrollbar-width: thin;
+}
+.tab-card-link {
+  display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap;
+  padding: 10px 16px; font: inherit; font-size: 13.5px; font-weight: 600;
+  color: var(--slate-600); background: transparent; cursor: pointer;
+  border: 1px solid transparent; border-bottom: none; border-radius: 10px 10px 0 0;
+  transition: background var(--duration-fast) var(--ease-apple), color var(--duration-fast) var(--ease-apple);
+}
+.tab-card-link svg {
+  width: 18px; height: 18px; flex-shrink: 0;
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.tab-card-link:hover { color: var(--slate-900); background: rgba(255, 255, 255, .6); }
+.tab-card-link.is-active {
+  color: var(--navy-900); background: var(--white); border-color: var(--line);
+}
+.tab-card-link:focus-visible { outline: 2px solid var(--navy-700); outline-offset: -2px; }
+.tab-card-body { padding: 22px; }
+@media (max-width: 640px) {
+  .tab-card-link { padding: 9px 12px; }
+  .tab-card-body { padding: 16px; }
+}
 .summary-grid.is-wide { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .box.is-danger-soft { background: var(--red-bg); border-color: var(--red-line); }
 .box.is-warning-soft { background: var(--gold-bg); border-color: var(--gold); }
@@ -1010,6 +1193,53 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
 .filter-bar .field { margin-bottom: 0; }
 .filter-bar .label { font-size: 12px; margin-bottom: 4px; }
+/* Filter periode (Rekap Progres & Rekap Pelaporan): select, tanggal, dan tombol seragam (tinggi 42px), label sejajar. */
+.filter-seragam { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+.filter-seragam .field { margin: 0; }
+.filter-seragam .label { display: block; font-size: 13px; line-height: 18px; margin-bottom: 6px; }
+.filter-seragam .select { display: block; width: 220px; height: 42px; }
+.filter-seragam .select select, .filter-seragam .input, .filter-seragam .button {
+  box-sizing: border-box; height: 42px; font-size: 14px; line-height: 20px;
+}
+.filter-seragam .select select { width: 100%; padding: 0 36px 0 12px; }
+.filter-seragam .input { width: 220px; padding: 0 12px; }
+.filter-seragam .button { padding: 0 18px; }
+@media (max-width: 520px) {
+  .filter-seragam .field, .filter-seragam .select, .filter-seragam .input { width: 100%; }
+}
+
+/* Filter global Rekap data & Export Database: grid rapi, kontrol seragam (42px), baris periode + tombol di bawah. */
+.filter-report { padding: 18px 20px 20px; }
+.filter-report-title { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--slate-400); margin-bottom: 12px; }
+.filter-report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px 16px; }
+.filter-report .field { margin: 0; min-width: 0; }
+.filter-report .label { display: block; font-size: 12.5px; line-height: 18px; margin-bottom: 6px; color: var(--slate-600); }
+.filter-report .select { display: block; width: 100%; height: 42px; }
+.filter-report .select select, .filter-report .input, .filter-report .button {
+  box-sizing: border-box; height: 42px; font-size: 14px; line-height: 20px;
+}
+.filter-report .select select { width: 100%; padding: 0 36px 0 12px; text-overflow: ellipsis; }
+.filter-report .input { width: 100%; padding: 0 12px; }
+.filter-report .button { padding: 0 20px; }
+.filter-report-periode {
+  display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: flex-end;
+  margin-top: 18px; padding-top: 18px; border-top: 1px dashed var(--line);
+}
+.filter-report-periode .field { flex: 1 1 200px; max-width: 260px; }
+.filter-report-actions { display: flex; gap: 8px; margin-left: auto; }
+@media (max-width: 640px) {
+  .filter-report-periode .field { max-width: none; }
+  .filter-report-actions { margin-left: 0; width: 100%; }
+  .filter-report-actions .button { flex: 1; }
+}
+
+/* Tabel hasil rekap: kolom angka rata tengah di bawah judulnya. */
+.table.data-table.rekap-table th:not(:first-child), .table.data-table.rekap-table td:not(:first-child) { text-align: center; }
+.table.data-table.rekap-table td:first-child { font-weight: 600; color: var(--navy-900); }
+
+/* Tab rekap: tinggi seragam dan jarak rapi. */
+.tab-bar.is-rekap { gap: 8px 8px; margin: 4px 0 16px; }
+.tab-bar.is-rekap .button { height: 36px; padding: 0 14px; font-size: 13px; border-radius: 999px; }
 .rekap-table th, .rekap-table td { text-align: right; white-space: nowrap; }
 .rekap-table th:first-child, .rekap-table td:first-child { text-align: left; }
 
@@ -1070,6 +1300,19 @@ body.sidebar-collapsed .app-main { margin-left: 0; }
 .kontak-wa:hover { color: var(--green); text-decoration: underline; }
 .kontak-wa-field { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; min-height: 40px; }
 
+/* Halaman Profil: untuk Pegawai, kotak dibagi dua kolom mandiri di layar lebar (kolom kiri dan kanan ditumpuk sendiri-sendiri,
+   bukan sejajar per baris, agar tinggi keduanya seimbang dan tidak ada celah kosong). Grid + minmax(0, 1fr) + gap didukung semua browser
+   utama (Chrome, Edge, Firefox, Safari 12+); tanpa :has / container query agar aman di Safari lama. Di bawah 1280px
+   (konten sudah menyempit karena sidebar) semua kotak bertumpuk satu kolom seperti semula. */
+@media (min-width: 1280px) {
+  .profil-grid.is-dua-kolom {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start;
+  }
+  .profil-grid.is-dua-kolom > .box { margin-bottom: 0; }
+  .profil-grid.is-dua-kolom .profil-kolom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .profil-grid.is-dua-kolom .profil-kolom > .box { margin-bottom: 0; }
+  .profil-grid.is-dua-kolom > .profil-penuh { grid-column: 1 / -1; }   /* Dokumen: selebar penuh di bawah dua kolom */
+}
 .akun-panel { margin-top: 12px; }
 .akun-panel > summary { list-style: none; }
 .akun-panel > summary::-webkit-details-marker { display: none; }

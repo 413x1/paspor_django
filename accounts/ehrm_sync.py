@@ -1,14 +1,19 @@
 """
-Sinkronisasi data kepegawaian dari e-HRM ke PASPOR (AB-02, AB-18).
+Sinkronisasi data kepegawaian dari e-HRM ke PASPOR (AB-02, AB-18). Data yang sama juga dapat
+berasal dari User Info SSO PU (`ehrm.petakan`) bila e-HRM belum/tidak tersedia.
 Klien API ada di `paspor/integrasi/ehrm.py`.
 """
 
 import logging
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from clients.models import ResponseEhrm
+from paspor.integrasi import ehrm
 from paspor.integrasi.ehrm import DataPegawai
 from paspor.models import UnitOrganisasi
 
@@ -16,6 +21,54 @@ from .models import PegawaiProfile, PeranUser, User
 from .validators import normalisasi_no_hp
 
 logger = logging.getLogger(__name__)
+
+# Permintaan sinkron yang belum selesai setelah ini dianggap gagal (mis. worker mati) dan boleh diulang.
+BATAS_ANTRE = timedelta(minutes=10)
+
+
+def bisa_sinkron_mandiri(user):
+    """Tombol sinkron e-HRM di Profil: akun tertaut SSO dan memiliki NIP."""
+    profile = getattr(user, "profile", None)
+    return bool(user.punya_sso() and profile and profile.nip)
+
+
+def sinkron_berjalan(user):
+    return bool(
+        user.ehrm_sinkron_status == User.StatusSinkron.ANTRE
+        and user.ehrm_sinkron_diminta_at
+        and user.ehrm_sinkron_diminta_at > timezone.now() - BATAS_ANTRE
+    )
+
+
+def minta_sinkron(user):
+    """Antrekan sinkronisasi e-HRM ke worker Celery. Mengembalikan "diantrekan", "berjalan"
+    (permintaan sebelumnya belum selesai), "belum_tersedia" (e-HRM belum dikonfigurasi), atau
+    "gagal" (broker tidak dapat dihubungi)."""
+    from .tasks import sinkron_ehrm_user
+
+    if ehrm.memakai_stub():
+        return "belum_tersedia"
+    sekarang = timezone.now()
+    S = User.StatusSinkron
+    # Satu UPDATE bersyarat: klik ganda tidak mengantrekan dua task.
+    diambil = User.objects.filter(pk=user.pk).filter(
+        ~Q(ehrm_sinkron_status=S.ANTRE) | Q(ehrm_sinkron_diminta_at__isnull=True)
+        | Q(ehrm_sinkron_diminta_at__lte=sekarang - BATAS_ANTRE)
+    ).update(ehrm_sinkron_status=S.ANTRE, ehrm_sinkron_diminta_at=sekarang)
+    if not diambil:
+        return "berjalan"
+    try:
+        # Gagal cepat bila broker mati, agar request web tidak tertahan.
+        with sinkron_ehrm_user.app.connection_for_write() as koneksi:
+            koneksi.ensure_connection(max_retries=0, timeout=3)
+            sinkron_ehrm_user.apply_async(
+                args=[user.pk], retry=False, expires=int(BATAS_ANTRE.total_seconds()), connection=koneksi,
+            )
+    except Exception:
+        logger.exception("Gagal mengantrekan sinkronisasi e-HRM user %s", user.pk)
+        User.objects.filter(pk=user.pk).update(ehrm_sinkron_status=S.GAGAL)
+        return "gagal"
+    return "diantrekan"
 
 
 def _unit(kode):
@@ -35,8 +88,9 @@ def _no_hp(data):
         return ""
 
 
-def sinkron_profil(user, data: DataPegawai) -> list[str]:
-    """Perbarui PegawaiProfile + User dari data e-HRM. Kembalikan daftar field
+def sinkron_profil(user, data: DataPegawai, *, dari_sso=False) -> list[str]:
+    """Perbarui PegawaiProfile + User dari data e-HRM (atau User Info SSO bila `dari_sso`;
+    waktu "terakhir sinkron e-HRM" tidak diubah). Kembalikan daftar field
     yang berubah (untuk log). Email/no_hp dilewati bila `*_dikunci`; nilai
     e-HRM yang kosong/tidak valid tidak menimpa nilai lama."""
     berubah = []
@@ -80,8 +134,11 @@ def sinkron_profil(user, data: DataPegawai) -> list[str]:
         if no_hp and not user.no_hp_dikunci and user.no_hp != no_hp:
             user.no_hp = no_hp
             berubah.append("no_hp")
-        user.ehrm_sinkron_at = timezone.now()
+        if not dari_sso:
+            user.ehrm_sinkron_at = data.diambil_at or timezone.now()
         user.save()
+        if not dari_sso:
+            ResponseEhrm.tautkan(user, data.nip)
 
         # AB-08: setiap pegawai e-HRM memiliki role Pegawai.
         peran, dibuat = PeranUser.objects.get_or_create(user=user, role=User.Role.PEGAWAI)
@@ -100,7 +157,7 @@ def _username_tersedia(dasar):
     return username
 
 
-def buat_user_dari_ehrm(data: DataPegawai, *, sso_sub=None) -> User:
+def buat_user_dari_ehrm(data: DataPegawai, *, sso_sub=None, dari_sso=False) -> User:
     """User(sumber_akun=SSO, username=NIP, password unusable) + PegawaiProfile
     + PeranUser(pegawai). `sso_sub` kosong = pra-daftar (ditautkan saat login
     SSO pertama berdasarkan NIP)."""
@@ -113,5 +170,5 @@ def buat_user_dari_ehrm(data: DataPegawai, *, sso_sub=None) -> User:
         )
         user.set_unusable_password()
         user.save()
-        sinkron_profil(user, data)
+        sinkron_profil(user, data, dari_sso=dari_sso)
     return user

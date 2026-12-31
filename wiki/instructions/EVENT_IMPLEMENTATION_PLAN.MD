@@ -442,7 +442,7 @@ Pengajuan Non-Kedinasan tidak disentuh. Reverse: kosongkan tautan & hapus kegiat
 | 5 | Formulir PDLN: field Kegiatan (select berpencarian, endpoint opsi), isian otomatis, saring sumber pembiayaan, negara terkunci, validasi B5–B8, hapus field bebas & droplist beasiswa | `pengajuan/forms.py` (`PdlnForm`), `templates/pegawai/formulir_pdln.html`, `views_pegawai.py` |
 | 6 | Snapshot saat Kirim + tampilan kegiatan di ringkasan, monitor, laporan | `views_pegawai._kirim`, `partials/_ringkasan_pengajuan.html`, `pegawai/monitor.html`, `pegawai/laporan_form.html` |
 | 7 | Report: kolom export, tab rekap per kegiatan, filter | `pengajuan/report.py`, `views_report.py`, `templates/report/*` |
-| 8 | Test, dokumentasi (`BISNIS_PROSES_PDLN.MD` §5 & §8, design guide bila ada komponen baru) | `pengajuan/tests_kegiatan.py`, `wiki/instructions/*` |
+| 8 | Test, dokumentasi (`BISNIS_PROSES_PDLN.MD` §5 & §8, design guide bila ada komponen baru) | `pengajuan/tests/test_kegiatan.py`, `wiki/instructions/*` |
 
 Perkiraan urutan rilis: Fase 1–3 (PAKLN dapat mulai mengisi master kegiatan) →
 Fase 4–6 (pegawai memakai kegiatan) → Fase 7–8.
@@ -540,5 +540,5 @@ Kode utama:
 | Notifikasi | `notifications/services.py` (`notify_kegiatan_diusulkan/disetujui/ditolak`) |
 | Report | `pengajuan/report.py` (kolom Kegiatan & Tahun Kegiatan, filter `kegiatan`/`tahun_kegiatan`, rekap per kegiatan) |
 | Seed | `python manage.py seed_kegiatan` — 5 kegiatan per tipe (T1, T2P, T2L, T3) + usulan menunggu dari `andra.wibisono` & `admin.bpsdm`; dipanggil otomatis oleh `seed_demo_data` |
-| Test | `pengajuan/tests_kegiatan.py` |
+| Test | `pengajuan/tests/test_kegiatan.py` |
 

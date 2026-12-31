@@ -346,14 +346,14 @@ Pengajuan yang sudah berjalan tidak punya riwayat. Data migration
 | `templates/partials/_timeline_proses.html`, `templates/partials/_riwayat_pengajuan.html` (baru) | Timeline 4 tahap + riwayat per tahap; card Timeline Proses (Unor/PAKLN) |
 | `templates/pegawai/monitor.html`, `templates/unor/preview.html`, `templates/unor/upload.html`, `templates/pakln/preview.html`, `templates/pakln/upload.html` | Include partial (pegawai: `_timeline_proses.html`) |
 | `static/css/style.css`, `templates/base.html` | Gaya timeline & riwayat per tahap; naikkan `?v=` |
-| `pengajuan/tests.py` (baru) | Lihat [§9](#9-pengujian) |
+| `pengajuan/tests/test_riwayat.py` (baru) | Lihat [§9](#9-pengujian) |
 
 ---
 
 ## 9. Pengujian
 
-Buat `pengajuan/tests.py` (pola data mengikuti `_DataMixin` di
-[paspor/tests.py](../../paspor/tests.py)). Jalankan `python manage.py test pengajuan`.
+Buat `pengajuan/tests/test_riwayat.py` (pola data mengikuti `_DataMixin` di
+[paspor/tests/test_kalender.py](../../paspor/tests/test_kalender.py)). Jalankan `python manage.py test pengajuan`.
 
 **Pencatatan**
 

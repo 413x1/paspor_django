@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% load dokumen %}
 {% load pengajuan_extras %}
 {% block title %}Unggah Dokumen{% endblock %}
-{% block wrap_extra_class %} medium{% endblock %}
+{% block wrap_extra_class %} medium panah-select{% endblock %}
 
 {% block content %}
 <div class="page-head">
@@ -36,7 +37,7 @@
         {% if t.keterangan %}<p>{{ t.keterangan }}</p>{% endif %}
       </div>
       <div class="actions">
-        <a href="{{ t.file.url }}" target="_blank" rel="noopener" class="button is-small">⬇ Unduh</a>
+        <a href="{{ t.file|url_unduh:t.nama }}" class="button is-small">⬇ Unduh</a>
       </div>
     </div>
   {% endfor %}
@@ -66,9 +67,20 @@
         untuk selanjutnya dikirimkan kepada Admin Unor.
       </label>
     </div>
-    <button type="submit" name="kirim" class="button is-primary" {% if not lengkap or dibekukan %}disabled{% endif %}>
-      Kirim ke Admin Unor →
-    </button>
+    <div class="field is-grouped">
+      {% if not dibekukan %}
+        {# Kembali ke formulir pengajuan: isiannya tersimpan di draft (database), jadi tampil utuh saat dibuka lagi. #}
+        <div class="control">
+          <a href="{% url 'pegawai:formulir_pengajuan' %}?kode={{ pengajuan.kode }}" class="button is-light"
+            title="Kembali ke formulir pengajuan. Isian formulir tetap tersimpan.">Kembali</a>
+        </div>
+      {% endif %}
+      <div class="control">
+        <button type="submit" name="kirim" class="button is-primary" {% if not lengkap or dibekukan %}disabled{% endif %}>
+          Kirim ke Admin Unor →
+        </button>
+      </div>
+    </div>
     {% if not lengkap %}
       <p class="helptext">Lengkapi dokumen wajib untuk melanjutkan: {{ dokumen_kurang|join:", " }}.</p>
     {% endif %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load dokumen %}
 {% block title %}{{ judul }}{% endblock %}
 {% block wrap_extra_class %} medium{% endblock %}
 
@@ -17,7 +18,7 @@
       {% endif %}
     </p>
   </div>
-  <a href="{{ kembali_url }}" class="button is-small">← {{ kembali_label }}</a>
+  {% include "partials/_tombol_kembali.html" with url=kembali_url label=kembali_label %}
 </div>
 
 {% if info %}<div class="notification paspor-msg is-info">{{ info }}</div>{% endif %}
@@ -45,6 +46,7 @@
 <form method="post" enctype="multipart/form-data" novalidate>
   {% csrf_token %}
   {% if tipe %}<input type="hidden" name="tipe" value="{{ tipe }}">{% endif %}
+  {% if kode_pengajuan %}<input type="hidden" name="kode" value="{{ kode_pengajuan }}">{% endif %}
   <fieldset {% if readonly %}disabled{% endif %}>
   <div class="box">
     <div class="section-title is-small is-spaced">Data Kegiatan</div>
@@ -82,7 +84,7 @@
           <li>
             <span><strong>{{ d.get_jenis_display }}</strong> —
               {% if d.jenis == "tautan" %}<a href="{{ d.tautan }}" target="_blank" rel="noopener">{{ d.tautan }}</a>{% else %}{{ d.ringkas }}{% endif %}</span>
-            {% if d.berkas %}<button type="button" class="button is-small" data-doc-preview="{{ d.berkas.url }}" data-doc-title="Dasar Kegiatan">👁 Lihat</button>{% endif %}
+            {% if d.berkas %}<button type="button" class="button is-small" data-doc-preview="{{ d.berkas|url_pratinjau }}" data-doc-unduh="{{ d.berkas|url_unduh }}" data-doc-title="Dasar Kegiatan">{% include "partials/_ikon_mata.html" %}Lihat</button>{% endif %}
           </li>
         {% empty %}<li class="cell-muted">Belum ada dasar kegiatan.</li>{% endfor %}
       </ul>

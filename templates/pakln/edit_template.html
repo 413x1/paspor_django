@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% load dokumen %}
 {% block title %}Edit Template{% endblock %}
-{% block wrap_extra_class %} medium{% endblock %}
+{% block wrap_extra_class %} medium panah-select{% endblock %}
 
 {% block content %}
 <div class="page-head">
@@ -8,7 +9,7 @@
     <h2>Edit Template</h2>
     <p class="sub">{{ template.nama }}</p>
   </div>
-  <a href="{% url 'pakln:kelola_template' %}" class="button is-small">← Kembali ke Manajemen Template</a>
+  {% url 'pakln:kelola_template' as url_daftar %}{% include "partials/_tombol_kembali.html" with url=url_daftar label="Manajemen Template" %}
 </div>
 
 <div class="box">
@@ -34,7 +35,7 @@
 
     <div class="field">
       <label class="label" for="{{ form.file.id_for_label }}">Berkas (PDF atau DOCX, maks. 2 MB)</label>
-      <p class="helptext">Berkas saat ini: <a href="{{ template.file.url }}" target="_blank" rel="noopener">{{ template.file.name }}</a>. Kosongkan untuk mempertahankan berkas ini.</p>
+      <p class="helptext">Berkas saat ini: <a href="{{ template.file|url_unduh:template.nama }}">{{ template.file.name }}</a>. Kosongkan untuk mempertahankan berkas ini.</p>
       {% include "partials/_input_berkas.html" with field=form.file kosong="Tidak diganti" %}
       {% for e in form.file.errors %}<p class="help is-danger">{{ e }}</p>{% endfor %}
     </div>
@@ -58,6 +59,12 @@
           <label class="checkbox" for="{{ form.untuk_admin_bpsdm.id_for_label }}">
             {{ form.untuk_admin_bpsdm }} {{ form.fields.untuk_admin_bpsdm.label }}
           </label>
+        </div>
+        <div class="field">
+          <label class="checkbox" for="{{ form.untuk_pelaporan_pdln.id_for_label }}">
+            {{ form.untuk_pelaporan_pdln }} {{ form.fields.untuk_pelaporan_pdln.label }}
+          </label>
+          <p class="helptext">{{ form.fields.untuk_pelaporan_pdln.help_text }}</p>
         </div>
         <div class="field">
           <label class="label" for="{{ form.jenis_perjalanan.id_for_label }}">{{ form.fields.jenis_perjalanan.label }}</label>

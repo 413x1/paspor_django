@@ -69,7 +69,7 @@
 | AB-02 | Saat login SSO, data kepegawaian (nama, NIP, jabatan, pangkat/golongan, unit kerja, unit organisasi, **email, nomor HP**) **ditarik dari e-HRM**. Data ini diperbarui setiap kali pengguna login lewat SSO, kecuali nilai yang dikunci Admin Biro PAKLN (AB-18). |
 | AB-03 | Setelah login pertama, pengguna boleh mengatur username & password di Edit Profil. Setelah itu ia bisa login dengan **SSO maupun username/password**. |
 | AB-04 | Akun yang belum mengatur password (password *unusable*) **tidak bisa** login lewat form username/password dan diarahkan ke SSO. |
-| AB-05 | **Akun lokal** dibuat oleh Admin Biro PAKLN (atau seed) dan login hanya dengan username/password. Akun lokal mencakup **Admin Biro PAKLN** dan **akun admin darurat** (Admin Unor/BPSDM/BKO yang dibuat manual tanpa SSO). |
+| AB-05 | **Akun lokal** dibuat oleh Admin Biro PAKLN (atau seed) dan login hanya dengan username/password. Akun lokal mencakup **Admin Biro PAKLN** dan **akun admin darurat** (Admin Unor/BPSDM/BKO yang dibuat manual tanpa SSO). Selama e-HRM belum berfungsi, **Pegawai** juga dapat ditambah manual oleh Admin Biro PAKLN lewat form terpisah (`TambahPegawaiForm`); form Tambah Akun Lokal tetap tidak menawarkan peran Pegawai. |
 | AB-06 | Akun yang dinonaktifkan (`is_active=False`) ditolak di **kedua** jalur login. |
 | AB-07 | Pengguna yang sudah memiliki password boleh **menghapus password**-nya (kembali ke SSO saja). Opsi ini hanya untuk akun yang memiliki kaitan SSO (`sso_sub` terisi), supaya akun lokal tidak terkunci. |
 
@@ -313,7 +313,8 @@ email, dan nomor HP dari `User`, juga sebagai baca-saja.
 
 | Fitur | Perubahan |
 |---|---|
-| **Tambah user** (`TambahUserForm`) | Membuat **akun lokal**: Admin Biro PAKLN dan **akun admin darurat** (Admin Unor/BPSDM/BKO, Q6). Isian `no_hp` dan `email` wajib. Pegawai sebaiknya tidak dibuat manual. Sebagai gantinya ada **pra-daftar via NIP**: data ditarik dari e-HRM, user dibuat tanpa password, dan `sso_sub` diisi saat login pertama. Ini berguna untuk memberi role admin sebelum orangnya login. |
+| **Tambah user** (`TambahUserForm`) | Membuat **akun lokal**: Admin Biro PAKLN dan **akun admin darurat** (Admin Unor/BPSDM/BKO, Q6). Isian `no_hp` dan `email` wajib. Pegawai tidak dibuat lewat form ini. Ada dua jalur khusus Pegawai: **pra-daftar via NIP** (data ditarik dari e-HRM, user dibuat tanpa password, dan `sso_sub` diisi saat login pertama; berguna untuk memberi role admin sebelum orangnya login) dan **Tambah Pegawai Manual** (`TambahPegawaiForm`, selama integrasi e-HRM belum berfungsi). |
+| **Tambah Pegawai Manual** (`TambahPegawaiForm`) | Membuat `User` (peran Pegawai, `sumber_akun=lokal`, login username & password) beserta `PegawaiProfile`, dalam satu transaksi. Wajib: NIP (angka, unik), nama lengkap, jabatan, pangkat/golongan, unit kerja, unit organisasi (menentukan Admin Unor yang berwenang), email (unik), nomor HP, username (otomatis sama dengan NIP), password + konfirmasi. Opsional: sisa cuti (default 12). Peran selalu Pegawai dan tidak ada pilihan peran. Saat pegawai kelak login SSO, akun ditautkan lewat NIP (`sumber_akun` menjadi SSO) dan datanya diganti data e-HRM, sehingga NIP harus akurat. Dicatat di Log Aktivitas sebagai "Mengubah data master". |
 | **Edit user** (`EditUserForm`) | Admin Biro PAKLN bisa mengubah **email dan nomor HP** semua user (AB-17). Setiap perubahan mengunci field tersebut (AB-18) dan menampilkan tombol **"Kembalikan ke data e-HRM"**. Untuk akun `sumber_akun=sso`, data e-HRM lain tampil baca-saja, disertai tombol **"Sinkron ulang dari e-HRM"**. Yang juga bisa diatur: aktif/nonaktif, reset password (menjadi *unusable* untuk akun SSO, atau password baru untuk akun lokal), dan **role**. |
 | **Kelola peran** (baru) | Bagian "Peran" di Edit User: tambah/cabut Admin Unor (+ pilih unit), Admin BPSDM, Admin BKO, dan Admin Biro PAKLN. Role Pegawai tidak bisa dicabut dari akun SSO. Setiap perubahan dicatat (`diberikan_oleh`, log). |
 | **Daftar user** (`pakln/users.html`) | Kolom role menampilkan semua role (badge). Ditambah kolom No. HP (tautan WhatsApp), metode login, dan sumber akun. Filter: per role (via `PeranUser`) dan **Tanpa No. HP** (AB-19). |
@@ -322,9 +323,9 @@ email, dan nomor HP dari `User`, juga sebagai baca-saja.
 
 ### 9.1 SSO
 
-> **Belum diputuskan** (Q1): protokol, penyedia, dan klaim yang tersedia. Rancangan di
-> bawah ini adalah asumsi kerja, dan kodenya dibuat dengan batas antarmuka yang jelas
-> agar mudah disesuaikan.
+> **Q1 sudah terjawab:** SSO Kementerian PU memakai OAuth 2.0 Authorization Code (Pedoman
+> Teknis SSO PU v1.0), bukan OIDC. Implementasinya dijelaskan di MEKANISME_LOGIN.MD §3. Asumsi
+> kerja di bawah ini dipertahankan sebagai catatan rancangan awal.
 
 - Asumsi kerja: **OpenID Connect** (Authorization Code + PKCE). Kandidat library:
   `mozilla-django-oidc` atau `authlib`. Bila ternyata SAML, kandidatnya `djangosaml2`;
@@ -509,7 +510,7 @@ tersedia). Adaptor protokol di Fase 5 menunggu jawaban Q1, tetapi alur di belaka
 
 | No | Pertanyaan | Status | Keputusan |
 |---|---|---|---|
-| Q1 | Protokol dan penyedia SSO apa yang dipakai (OIDC/Keycloak, SAML, CAS)? Klaim apa yang tersedia (NIP?) | **Terbuka** | Belum ada jawaban. Dikerjakan dengan asumsi OIDC dan alur `masuk_dari_sso` yang tidak bergantung pada protokol (§9.1). |
+| Q1 | Protokol dan penyedia SSO apa yang dipakai (OIDC/Keycloak, SAML, CAS)? Klaim apa yang tersedia (NIP?) | **Terjawab** | SSO Kementerian PU (`sso.pu.go.id`), OAuth 2.0 Authorization Code sesuai *Pedoman Teknis SSO PU v1.0*; NIP tersedia di userinfo. Adaptor: `accounts/sso_pu.py` (MEKANISME_LOGIN.MD §3). Hal yang belum jelas di pedoman: MEKANISME_LOGIN.MD §10.1. |
 | Q2 | Spesifikasi API e-HRM? Apakah e-HRM menyediakan email & nomor HP? | Sebagian | e-HRM **menyediakan** email & nomor HP. Perubahan nomor HP (dan email) pegawai/admin lain hanya oleh Admin Biro PAKLN. Endpoint & autentikasi API masih menunggu spesifikasi. |
 | Q3 | Apa saja yang boleh diubah Admin Biro PAKLN di profilnya sendiri? | Diputuskan | **Username, password, email, dan nomor HP.** Konsisten dengan wewenang Admin Biro PAKLN mengubah email & nomor HP (AB-16, AB-17). Perluasan lain (misalnya nama) dibahas belakangan. |
 | Q4 | Apakah perubahan email/nomor HP perlu verifikasi OTP? | Diputuskan | **Tidak.** Email & nomor HP hanya diubah Admin Biro PAKLN, sehingga Edit Profil pengguna hanya berisi **username & password**. |

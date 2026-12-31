@@ -9,7 +9,7 @@ from django.shortcuts import redirect
 
 from logs.models import ActivityLog
 from logs.utils import record_activity
-from paspor.validators import KODE_BUKAN_PDF, tandai_ditolak
+from paspor.validators import KODE_DITOLAK, tandai_ditolak
 
 from . import persyaratan
 from .forms import DokumenBkoForm, DokumenBpsdmForm, DokumenPaklnForm, DokumenPegawaiForm, DokumenUnorForm
@@ -21,12 +21,14 @@ FORM_TAHAP = {
     "bpsdm": DokumenBpsdmForm,
     "bko": DokumenBkoForm,
     "pakln": DokumenPaklnForm,
+    "surat_tugas": DokumenUnorForm,
 }
 
 _FLAG_TEMPLATE = {
     "pegawai": "untuk_pegawai",
     "unor": "untuk_admin_unor",
     "bpsdm": "untuk_admin_bpsdm",
+    "surat_tugas": "untuk_admin_unor",
 }
 
 
@@ -54,6 +56,16 @@ def templates_untuk(user, pengajuan, tahap):
     ]
 
 
+def templates_pelaporan(user, pengajuan):
+    """Template untuk halaman Pelaporan PDLN Pegawai: aktif dan bercentang "Tampilkan di Pelaporan PDLN".
+    Centang per peran sengaja tidak dicek, sehingga template khusus Pelaporan tidak harus ikut tampil di
+    Unggah Dokumen Pegawai. Batasan Unit Organisasi, Kategori, dan Jenis Perjalanan tetap berlaku."""
+    return [
+        t for t in DokumenTemplate.objects.filter(aktif=True, untuk_pelaporan_pdln=True).prefetch_related("unit_organisasi")
+        if t.relevan_untuk(user, kategori=pengajuan.kategori, jenis_perjalanan=pengajuan.jenis_perjalanan, cek_peran=False)
+    ]
+
+
 def _catat(request, pengajuan, aktivitas, deskripsi, berhasil=True, detail=""):
     """Catat unggah/hapus dokumen ke Log Sistem (lihat wiki/instructions/SYSTEM_LOGGING.MD)."""
     record_activity(
@@ -77,7 +89,7 @@ def proses_unggah(request, pengajuan, tahap, url_name):
     existing = model.objects.filter(pengajuan=pengajuan, jenis=jenis).first()
     form = FORM_TAHAP[tahap](request.POST, request.FILES, instance=existing)
     if not form.is_valid():
-        if any(e.code == KODE_BUKAN_PDF for e in form.errors.as_data().get("file", [])):
+        if any(e.code in KODE_DITOLAK for e in form.errors.as_data().get("file", [])):
             tandai_ditolak(request)  # response menjadi 400 (UnggahDitolakMiddleware)
             messages.error(request, form.errors["file"][0])
         elif "tanggal_surat" in form.errors:

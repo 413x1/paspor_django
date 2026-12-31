@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load dokumen %}
 {% block title %}Unggah Dokumen Administrasi BPSDM{% endblock %}
 {% block wrap_extra_class %} narrow{% endblock %}
 
@@ -17,7 +18,7 @@
   {% for t in templates %}
     <div class="doc-row" style="padding:10px 14px;background:var(--white);">
       <div class="info"><h4 style="font-size:13.5px;">{{ t.nama }}</h4>{% if t.keterangan %}<p>{{ t.keterangan }}</p>{% endif %}</div>
-      <div class="actions"><a href="{{ t.file.url }}" target="_blank" rel="noopener" class="button is-small">⬇ Unduh</a></div>
+      <div class="actions"><a href="{{ t.file|url_unduh:t.nama }}" class="button is-small">⬇ Unduh</a></div>
     </div>
   {% endfor %}
 </div>
@@ -27,7 +28,7 @@
   <div class="section-title">Unggah Dokumen Administrasi BPSDM — {{ pengajuan.kode }}</div>
   <p class="sub is-title-sub">{{ pengajuan.jenis_label }}</p>
 
-  {% include "partials/_dokumen_tahap.html" with hapus_url="bpsdm:hapus_dokumen" %}
+  {% include "partials/_dokumen_tahap.html" with hapus_url="bpsdm:hapus_dokumen" tanpa_ikon=True %}
 
   <form method="post">
     {% csrf_token %}
@@ -43,7 +44,7 @@
       <label for="agree">Admin BPSDM menyatakan seluruh dokumen administrasi telah <strong>lengkap dan sesuai</strong>.</label>
     </div>
     <button type="submit" name="teruskan" class="button is-warning is-fullwidth" {% if not lengkap or dibekukan %}disabled{% endif %}>
-      Teruskan ke Admin Biro PAKLN →
+      Teruskan ke Admin Biro PAKLN
     </button>
     {% if not lengkap %}<p class="helptext">Lengkapi dokumen wajib: {{ dokumen_kurang|join:", " }}.</p>{% endif %}
   </form>
@@ -52,7 +53,7 @@
 {% include "partials/_riwayat_pengajuan.html" %}
 
 <div class="button-row">
-  <a href="{% url 'bpsdm:preview' kode=pengajuan.kode %}" class="button">← Kembali ke Pratinjau</a>
+  <a href="{% url 'bpsdm:preview' kode=pengajuan.kode %}" class="button">Kembali ke Pratinjau</a>
   <a href="{% url 'bpsdm:dashboard' %}" class="button">Kembali ke Dasbor</a>
 </div>
 {% endblock %}

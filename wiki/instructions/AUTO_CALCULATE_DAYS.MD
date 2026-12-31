@@ -349,7 +349,7 @@ mempercayai angka hari kerja kiriman klien.
 python manage.py test paspor
 ```
 
-Test di [paspor/tests.py](../../paspor/tests.py) mencakup:
+Test di [paspor/tests/test_kalender.py](../../paspor/tests/test_kalender.py) mencakup:
 
 - **Perhitungan:** satu hari, rentang dengan/tanpa libur, hanya akhir pekan,
   libur di hari Minggu, libur nonaktif, lintas tahun, rentang tidak valid,

@@ -10,11 +10,13 @@ from paspor.integrasi import ehrm
 class Command(BaseCommand):
     help = (
         "Sinkronisasi data kepegawaian (termasuk email & nomor HP yang tidak dikunci) "
-        "dari e-HRM untuk semua user yang memiliki PegawaiProfile. Dapat dijadwalkan lewat cron."
+        "dari e-HRM untuk semua user yang memiliki PegawaiProfile. NIP yang sudah tersimpan di "
+        "response_ehrm tidak diminta lagi ke e-HRM, kecuali dengan --segarkan."
     )
 
     def add_arguments(self, parser):
         parser.add_argument("--nip", help="Hanya sinkron pegawai dengan NIP ini.")
+        parser.add_argument("--segarkan", action="store_true", help="Minta ulang ke e-HRM walau datanya sudah tersimpan.")
         parser.add_argument("--dry-run", action="store_true", help="Ambil data e-HRM tanpa menyimpan perubahan.")
 
     def handle(self, *args, **options):
@@ -26,7 +28,7 @@ class Command(BaseCommand):
         for user in users:
             nip = user.profile.nip
             try:
-                data = ehrm.ambil_pegawai(nip)
+                data = ehrm.ambil_pegawai(nip, segarkan=options["segarkan"])
             except ehrm.EhrmTidakTersedia as exc:
                 jumlah["gagal"] += 1
                 self.stderr.write(f"{nip}: e-HRM tidak tersedia ({exc})")

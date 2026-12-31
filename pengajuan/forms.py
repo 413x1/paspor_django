@@ -10,7 +10,7 @@ from django.forms.models import BaseInlineFormSet, ModelChoiceIterator, inlinefo
 from django.utils import timezone
 
 from paspor.kalender import AKHIR_PEKAN, hitung_hari_kerja
-from paspor.validators import MAKS_UKURAN, PDF_ACCEPT, validate_pdf, validate_pdf_laporan, validate_ukuran
+from paspor.validators import MAKS_UKURAN, PDF_ACCEPT, validate_pdf, validate_pdf_laporan, validate_template
 from paspor.models import (
     TIPE_KEGIATAN_BPSDM, DasarKegiatan, HariLibur, KategoriPerjalanan, Kegiatan, Negara, SumberPembiayaan,
     berlaku_untuk_tipe, kategori_pendidikan, kategori_untuk_bpsdm,
@@ -55,6 +55,11 @@ class PengajuanForm(forms.ModelForm):
     """Formulir Pengajuan (bagian "Detail Perjalanan" yang diisi manual
     oleh pegawai — data pegawai lainnya ditampilkan read-only dari
     PegawaiProfile)."""
+
+    # Satu sumber untuk pesan di server dan di alert JavaScript (templates/pegawai/formulir.html).
+    PESAN_NOL_HARI_KERJA = (
+        "Hasil perhitungan hari kerja adalah 0 hari. Untuk 0 hari kerja tidak perlu mengajukan izin luar negeri."
+    )
 
     # Field eksplisit (bukan auto-generate dari Meta) supaya bisa memakai
     # GroupedModelChoiceField — dropdown Kategori Perjalanan dikelompokkan
@@ -137,8 +142,8 @@ class PengajuanForm(forms.ModelForm):
 
     def clean(self):
         """Jumlah hari kerja selalu dihitung ulang di server dari tanggal &
-        kalender libur (nilai kiriman browser tidak dipercaya), lalu
-        divalidasi terhadap sisa cuti tahun berjalan."""
+        kalender libur (nilai kiriman browser tidak dipercaya). Minimal 1 hari
+        kerja, lalu divalidasi terhadap sisa cuti tahun berjalan."""
         cleaned = super().clean()
         berangkat = cleaned.get("tgl_berangkat")
         kembali = cleaned.get("tgl_kembali")
@@ -147,6 +152,10 @@ class PengajuanForm(forms.ModelForm):
 
         hari_kerja = hitung_hari_kerja(berangkat, kembali)
         self.instance.jumlah_hari_kerja = hari_kerja
+        if hari_kerja is not None and hari_kerja < 1:
+            # Seluruh rentang jatuh pada Sabtu/Minggu atau tanggal merah: tidak ada hari kerja yang terpakai,
+            # sehingga izin luar negeri tidak perlu diajukan.
+            raise forms.ValidationError(self.PESAN_NOL_HARI_KERJA)
         if hari_kerja is not None and self.profile is not None:
             sisa = self.profile.sisa_cuti_tahun_berjalan
             if hari_kerja > sisa:
@@ -436,7 +445,7 @@ class DokumenTemplateForm(forms.ModelForm):
         model = DokumenTemplate
         fields = [
             "nama", "keterangan", "file",
-            "untuk_pegawai", "untuk_admin_unor", "untuk_admin_bpsdm",
+            "untuk_pegawai", "untuk_admin_unor", "untuk_admin_bpsdm", "untuk_pelaporan_pdln",
             "jenis_perjalanan", "unit_organisasi", "kategori", "aktif",
         ]
         widgets = {
@@ -449,6 +458,7 @@ class DokumenTemplateForm(forms.ModelForm):
             "untuk_pegawai": "Tampilkan untuk Pegawai",
             "untuk_admin_unor": "Tampilkan untuk Admin Unor",
             "untuk_admin_bpsdm": "Tampilkan untuk Admin BPSDM",
+            "untuk_pelaporan_pdln": "Tampilkan di Pelaporan PDLN (Pegawai)",
             "jenis_perjalanan": "Batasi untuk Jenis Perjalanan tertentu",
             "unit_organisasi": "Batasi untuk Unit Organisasi tertentu",
             "kategori": "Batasi untuk Kategori Perjalanan tertentu",
@@ -472,14 +482,17 @@ class DokumenTemplateForm(forms.ModelForm):
         berkas = self.cleaned_data.get("file")
         # Hanya berkas yang baru diunggah (punya `content_type`), bukan berkas lama.
         if berkas and hasattr(berkas, "content_type"):
-            validate_ukuran(berkas)  # maks. 2 MB
+            validate_template(berkas)  # maks. 2 MB, isi sesuai ekstensi, PDF tanpa konten aktif
         return berkas
 
     def clean(self):
         cleaned = super().clean()
-        if not (cleaned.get("untuk_pegawai") or cleaned.get("untuk_admin_unor") or cleaned.get("untuk_admin_bpsdm")):
+        if not (
+            cleaned.get("untuk_pegawai") or cleaned.get("untuk_admin_unor") or cleaned.get("untuk_admin_bpsdm")
+            or cleaned.get("untuk_pelaporan_pdln")
+        ):
             raise forms.ValidationError(
-                "Pilih minimal salah satu target: Pegawai, Admin Unor, atau Admin BPSDM."
+                "Pilih minimal salah satu target: Pegawai, Admin Unor, Admin BPSDM, atau Pelaporan PDLN."
             )
         return cleaned
 

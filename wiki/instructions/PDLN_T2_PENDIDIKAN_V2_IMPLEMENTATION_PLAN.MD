@@ -434,7 +434,7 @@ Perluasan yang ada:
 
 ## 9. Fase 7 — Test
 
-File: `pengajuan/tests_pdln.py` (kelas baru `AlurT2PBkoTests`) + helper di `_Basis`
+File: `pengajuan/tests/test_pdln.py` (kelas baru `AlurT2PBkoTests`) + helper di `_Basis`
 (`admin_bko`, `bko_unggah(p)`, `bko_tutup(p, catatan)`, `bko_buka(p, user, catatan)`).
 
 **Penyesuaian test lama:**
