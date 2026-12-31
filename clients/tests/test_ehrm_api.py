@@ -72,7 +72,7 @@ class _Basis(TestCase):
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         basis = f"http://127.0.0.1:{cls.server.server_port}"
         cls._atur = override_settings(
-            EHRM_LOGIN_URL=f"{basis}/user/login", EHRM_EMAIL="uji@contoh.invalid", EHRM_PASSWORD="RAHASIA-UJI",
+            EHRM_ENABLED=True, EHRM_LOGIN_URL=f"{basis}/user/login", EHRM_EMAIL="uji@contoh.invalid", EHRM_PASSWORD="RAHASIA-UJI",
             EHRM_API_KEY="KUNCI-UJI", EHRM_PEGAWAI_API_URL=f"{basis}/v1/ehrm/pegawai", EHRM_TIMEOUT=5)
         cls._atur.enable()
 
@@ -194,3 +194,12 @@ class AlurTests(_Basis):
         with override_settings(EHRM_API_KEY=""):
             self.assertIn("clients.W001", [w.id for w in cek_konfigurasi_ehrm()])
             self.assertTrue(ehrm.memakai_stub())
+
+    @override_settings(EHRM_ENABLED=False)
+    def test_dimatikan_tidak_menghubungi_ehrm(self):
+        """Konfigurasi lengkap, tetapi EHRM_ENABLED=False: tidak ada permintaan sama sekali."""
+        self.assertTrue(ehrm.memakai_stub())
+        self.assertIsNone(ehrm.ambil_pegawai(NIP, segarkan=True))
+        self.assertEqual(self.server.permintaan, [])
+        self.assertFalse(ResponseEhrm.objects.exists())
+        self.assertEqual(cek_konfigurasi_ehrm(), [])

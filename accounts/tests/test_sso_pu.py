@@ -69,7 +69,7 @@ class _SsoPuBase(TestCase):
         cls.basis = f"http://127.0.0.1:{cls.server.server_address[1]}"
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls._sso = override_settings(
-            SSO_ENABLED=True, SSO_BASE_URL=cls.basis, SSO_CLIENT_ID=CLIENT_ID, SSO_CLIENT_SECRET=SECRET,
+            EHRM_ENABLED=False, SSO_ENABLED=True, SSO_BASE_URL=cls.basis, SSO_CLIENT_ID=CLIENT_ID, SSO_CLIENT_SECRET=SECRET,
             SSO_REDIRECT_URI=REDIRECT, SSO_POST_LOGOUT_REDIRECT_URI=LOGOUT, SSO_TIMEOUT=5, SSO_PKCE=False,
         )
         cls._sso.enable()

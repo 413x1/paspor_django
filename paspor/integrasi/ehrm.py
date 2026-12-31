@@ -2,8 +2,9 @@
 Integrasi e-HRM — sumber data kepegawaian (nama, NIP, jabatan, pangkat, unit,
 email, nomor HP). Lihat wiki/instructions/MEKANISME_LOGIN.MD §3.5.
 
-PASPOR hanya membaca. Selama konfigurasi `EHRM_*` belum lengkap, dipakai data stub
-lokal (pegawai seed) di balik antarmuka yang sama — pola `pintar.py`.
+PASPOR hanya membaca. Selama `EHRM_ENABLED=False` atau konfigurasi `EHRM_*` belum
+lengkap, e-HRM tidak dihubungi dan dipakai data stub lokal (pegawai seed) di balik
+antarmuka yang sama — pola `pintar.py`.
 
 API Gateway PU (DreamFactory):
     POST {EHRM_LOGIN_URL} {"email","password","remember_me"} -> {"session_token"} (berlaku 24 jam)
@@ -53,8 +54,9 @@ class EhrmTidakTersedia(Exception):
 
 
 def memakai_stub():
-    """True selama e-HRM belum dikonfigurasi lengkap."""
+    """True selama e-HRM dimatikan (`EHRM_ENABLED=False`) atau belum dikonfigurasi lengkap."""
     return not all((
+        settings.EHRM_ENABLED,
         settings.EHRM_LOGIN_URL, settings.EHRM_EMAIL, settings.EHRM_PASSWORD,
         settings.EHRM_API_KEY, settings.EHRM_PEGAWAI_API_URL,
     ))

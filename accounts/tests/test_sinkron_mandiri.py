@@ -26,7 +26,7 @@ INFO = {   # bentuk contoh di pedoman, nilai fiktif
 DATA_EHRM = ehrm.DataPegawai(nip=NIP, nama="Nama e-HRM", jabatan="Kepala", unit_kerja="Unit e-HRM")
 S = User.StatusSinkron
 API = override_settings(
-    EHRM_LOGIN_URL="https://ehrm.contoh.invalid/login", EHRM_EMAIL="a@contoh.invalid", EHRM_PASSWORD="x", EHRM_API_KEY="k",
+    EHRM_ENABLED=True, EHRM_LOGIN_URL="https://ehrm.contoh.invalid/login", EHRM_EMAIL="a@contoh.invalid", EHRM_PASSWORD="x", EHRM_API_KEY="k",
     EHRM_PEGAWAI_API_URL="https://ehrm.contoh.invalid/pegawai")
 
 
@@ -59,6 +59,7 @@ class PemetaanUserInfoTests(TestCase):
         self.assertEqual(self.petakan(jabatan_lengkap="x" * 185, jabatan="Kepala").jabatan, "Kepala")
 
 
+@override_settings(EHRM_ENABLED=False)   # tidak mengikuti .env
 class SumberDataLoginTests(TestCase):
     def masuk(self, nip=NIP, info=INFO):
         request = RequestFactory().get("/")
@@ -118,6 +119,7 @@ class _PegawaiSso(TestCase):
         return self.user.ehrm_sinkron_status
 
 
+@override_settings(EHRM_ENABLED=False)   # tidak mengikuti .env
 class TombolProfilTests(_PegawaiSso):
     TOMBOL = "Sinkronkan dengan e-HRM"
 

@@ -4,7 +4,7 @@ import io
 from dataclasses import replace
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from paspor.integrasi import ehrm
@@ -20,6 +20,7 @@ def _data(**ubah):
     return replace(ehrm.ambil_pegawai(NIP_BARU), **ubah)
 
 
+@override_settings(EHRM_ENABLED=False)   # tidak mengikuti .env
 class StubEhrmTests(TestCase):
     def test_stub_dipakai_bila_url_kosong(self):
         self.assertTrue(ehrm.memakai_stub())
@@ -29,6 +30,7 @@ class StubEhrmTests(TestCase):
         self.assertIsNone(ehrm.ambil_pegawai("000"))
 
 
+@override_settings(EHRM_ENABLED=False)   # tidak mengikuti .env
 class SinkronTests(TestCase):
     def test_buat_user_dari_ehrm(self):
         user = buat_user_dari_ehrm(_data())
@@ -73,6 +75,7 @@ class SinkronTests(TestCase):
         self.assertEqual(user.username, f"{NIP_BARU}-1")
 
 
+@override_settings(EHRM_ENABLED=False)   # tidak mengikuti .env
 class FiturPaklnEhrmTests(TestCase):
     def setUp(self):
         self.pakln = User.objects.create_user("pakln1", password="x", role="admin_pakln", no_hp="6281100000099")
@@ -118,6 +121,7 @@ class FiturPaklnEhrmTests(TestCase):
         self.assertIn("admin_pakln", pilihan)
 
 
+@override_settings(EHRM_ENABLED=False)   # tidak mengikuti .env
 class CommandSinkronEhrmTests(TestCase):
     def test_command_dry_run_dan_sinkron(self):
         user = buat_user_dari_ehrm(_data())
