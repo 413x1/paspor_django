@@ -244,9 +244,10 @@ PINTAR_API_URL = env("PINTAR_API_URL", "")
 PINTAR_API_TOKEN = env("PINTAR_API_TOKEN", "")
 PINTAR_API_TIMEOUT = int(env("PINTAR_API_TIMEOUT", "5"))
 
-# Integrasi e-HRM lewat API Gateway PU (data kepegawaian, email & nomor HP). Belum lengkap =
-# e-HRM dianggap belum tersedia dan dipakai data stub lokal (paspor/integrasi/ehrm.py).
+# Integrasi e-HRM lewat API Gateway PU (data kepegawaian, email & nomor HP). EHRM_ENABLED=False
+# atau konfigurasi belum lengkap = e-HRM tidak dihubungi dan dipakai data stub lokal (paspor/integrasi/ehrm.py).
 # Lihat MEKANISME_LOGIN.MD §3.5.
+EHRM_ENABLED = env("EHRM_ENABLED", "False") == "True"
 EHRM_LOGIN_URL = env("EHRM_LOGIN_URL", "")
 EHRM_EMAIL = env("EHRM_EMAIL", "")
 EHRM_PASSWORD = env("EHRM_PASSWORD", "")                       # hanya dari environment/.env

@@ -16,7 +16,7 @@ NIP_BARU = "199001012015031001"
 NIP_LAMA = "198703142011011007"
 
 
-@override_settings(DEBUG=True, SSO_ENABLED=False)
+@override_settings(DEBUG=True, SSO_ENABLED=False, EHRM_ENABLED=False)
 class AlurSsoTests(TestCase):
     def setUp(self):
         self.lama = User.objects.create_user("andra", password="lama-Rahasia#1", role="pegawai")
@@ -84,6 +84,7 @@ class AlurSsoTests(TestCase):
         self.assertContains(self.client.get(reverse("sso_login")), NIP_BARU)
 
 
+@override_settings(EHRM_ENABLED=False)   # tidak mengikuti .env
 class StubProduksiTests(TestCase):
     @override_settings(DEBUG=False, SSO_ENABLED=False)
     def test_stub_404_saat_debug_false(self):

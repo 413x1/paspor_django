@@ -101,7 +101,7 @@ Fungsi ini tidak bergantung pada protokol. Stub pengembangan dan adaptor SSO PU 
 
 1. Cari user berdasarkan `sso_sub`. Bila ada, lanjut ke langkah 4.
 2. Bila tidak ada, cari user berdasarkan `profile__nip`. Bila ada, akun lama **ditautkan** (`sso_sub` diisi, `sumber_akun=SSO`) dan password lama tetap berlaku. Bila NIP itu sudah tertaut ke `sso_sub` lain, login ditolak.
-3. Bila belum ada sama sekali, user baru dibuat dengan peran Pegawai (`buat_user_dari_ehrm`, tanpa password). Datanya dari e-HRM; bila e-HRM belum dikonfigurasi, terganggu, atau tidak memuat NIP tersebut, dari User Info SSO (§3.5). Hanya stub pengembangan (tanpa User Info) yang ditolak dalam keadaan itu.
+3. Bila belum ada sama sekali, user baru dibuat dengan peran Pegawai (`buat_user_dari_ehrm`, tanpa password). Datanya dari e-HRM; bila e-HRM dimatikan (`EHRM_ENABLED=False`), belum dikonfigurasi, terganggu, atau tidak memuat NIP tersebut, dari User Info SSO (§3.5). Hanya stub pengembangan (tanpa User Info) yang ditolak dalam keadaan itu.
 4. Akun admin Django (`is_staff` atau `is_superuser`) **ditolak**, dan penautan di langkah 2 dibatalkan. Pedoman menyatakan SSO tidak mencakup login admin/superuser, jadi akun ini tetap masuk dengan username & password. Peran aplikasi (Admin Unor, Admin Biro PAKLN, dan lainnya) bukan admin Django, sehingga tetap boleh masuk lewat SSO.
 5. Akun nonaktif ditolak.
 6. Profil user lama diperbarui dari sumber yang sama. Gangguan e-HRM dicatat di Log Sistem. Nilai kosong tidak menimpa data lama, dan kontak yang dikunci tidak diubah.
@@ -157,7 +157,7 @@ Tahap lokal tidak menghubungi `sso.pu.go.id`. Server SSO tiruan di `tools/sso_ti
 | Email | `email_pu`, cadangan `email` |
 | Nomor HP | `telphp` |
 
-**Sinkron dari Profil:** akun yang tertaut SSO dan memiliki NIP mendapat tombol **Sinkronkan dengan e-HRM**. Tombol nonaktif selama konfigurasi `EHRM_*` belum lengkap. Permintaan diantrekan ke task Celery `accounts.sinkron_ehrm_user` (antrean `default`), jadi `celery-worker` harus berjalan; ini tidak bergantung pada `MAIL_USE_CELERY`. Gangguan e-HRM diulang 3 kali dengan jeda 30 detik. Statusnya ada di `User.ehrm_sinkron_status`; permintaan yang belum selesai setelah 10 menit boleh diulang.
+**Sinkron dari Profil:** akun yang tertaut SSO dan memiliki NIP mendapat tombol **Sinkronkan dengan e-HRM**. Tombol nonaktif selama `EHRM_ENABLED=False` atau konfigurasi `EHRM_*` belum lengkap. Permintaan diantrekan ke task Celery `accounts.sinkron_ehrm_user` (antrean `default`), jadi `celery-worker` harus berjalan; ini tidak bergantung pada `MAIL_USE_CELERY`. Gangguan e-HRM diulang 3 kali dengan jeda 30 detik. Statusnya ada di `User.ehrm_sinkron_status`; permintaan yang belum selesai setelah 10 menit boleh diulang.
 
 Metode login yang dimiliki sebuah akun ditampilkan sebagai `User.metode_login_display`, misalnya "SSO + Username & Password".
 
@@ -323,12 +323,15 @@ Variabel ini ada di `paspor_project/settings.py` dan dapat diatur lewat `.env`; 
 | `SSO_SCOPES` | `email profile roles offline_access` | Scope permintaan login (contoh di Pedoman Teknis SSO PU v1.0) |
 | `SSO_TIMEOUT` | `10` | Batas waktu (detik) permintaan token & userinfo |
 | `SSO_PKCE` | `False` | Kirim PKCE (`code_challenge`); aktifkan bila didukung SSO PU |
+| `EHRM_ENABLED` | `False` | Aktifkan e-HRM (persis `True`). `False` = e-HRM tidak dihubungi walaupun variabel `EHRM_*` lain terisi |
 | `EHRM_LOGIN_URL` / `EHRM_PEGAWAI_API_URL` | — | Alamat login dan data pegawai e-HRM (API Gateway PU) |
 | `EHRM_EMAIL` / `EHRM_PASSWORD` / `EHRM_API_KEY` | — | Kredensial e-HRM, **hanya** lewat environment/`.env` |
 | `EHRM_TIMEOUT` | `10` | Batas waktu (detik) tiap permintaan e-HRM |
 | `DJANGO_BEHIND_HTTPS_PROXY` | `False` | Cookie sesi & CSRF hanya lewat HTTPS (`*_COOKIE_SECURE`) |
 
 Bila `SSO_ENABLED=True`, `manage.py check` memeriksa konfigurasi SSO (`accounts/checks.py`): `accounts.E001` bila ada variabel wajib (`SSO_BASE_URL`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_REDIRECT_URI`, `SSO_POST_LOGOUT_REDIRECT_URI`) yang kosong, `accounts.E002` bila sebuah URL tidak lengkap, dan `accounts.W001` bila memakai `http` selain ke localhost. Pesannya hanya menyebut nama variabel, tidak pernah nilainya. Header COOP juga mengikuti `SSO_ENABLED` (§5).
+
+Bila `EHRM_ENABLED=True`, `manage.py check` memberi peringatan `clients.W001` bila ada variabel `EHRM_*` wajib yang kosong (e-HRM lalu dianggap belum tersedia) dan `clients.W002` bila alamatnya memakai `http`.
 
 Untuk pengembangan dengan LocMem, peringatan *system check* django-ratelimit (`E003`, `W001`) dibungkam. Untuk Redis, hanya `W001` yang dibungkam: backend Redis bawaan Django mendukung `incr` atomik, tetapi tidak tercantum di daftar resmi django-ratelimit.
 
