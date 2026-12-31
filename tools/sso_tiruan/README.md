@@ -28,8 +28,8 @@ PKCE (`code_challenge_method=S256`) didukung bila aplikasi mengirimnya. Pedoman 
 |---|---|---|
 | 99901 | Dewi Kartika | Sudah punya akun PASPOR (data demo `pegawai.setjen1`) |
 | 99902 | Rudi Hartono | Sudah punya akun, `email` dan `email_pu` bernilai `null` (`pegawai.setjen2`) |
-| 99903 | Citra Lestari | Ada di stub e-HRM, belum punya akun: akun Pegawai dibuat otomatis |
-| 99904 | Pegawai Contoh | Tidak terdaftar di PASPOR maupun e-HRM: ditolak |
+| 99903 | Citra Lestari | Belum punya akun: akun Pegawai dibuat otomatis |
+| 99904 | Pegawai Contoh | Tidak terdaftar di PASPOR maupun e-HRM: akun Pegawai dibuat dari User Info |
 | 99905 | Tenaga Pendukung Contoh | Non-ASN tanpa NIP: ditolak |
 
 NIP 99901 dan 99902 adalah NIP fiktif dari data demo (`seed_pegawai_org_units`). NIP 99903 berasal dari stub e-HRM (`paspor/integrasi/ehrm.py`).

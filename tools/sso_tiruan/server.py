@@ -194,7 +194,7 @@ def tambah_query(url, **parameter):
 
 def sensitif_fiktif(pegawai_id):
     """Field sensitif yang juga ada di respons asli. Nilainya berpenanda FIKTIF- agar mudah dicari:
-    aplikasi tidak boleh menyimpan atau mencatatnya."""
+    aplikasi hanya boleh menyimpannya di tabel `response_sso` (tanpa password), tidak di log atau sesi."""
     return {
         "noktp": f"FIKTIF-KTP-{pegawai_id}",
         "npwp": f"FIKTIF-NPWP-{pegawai_id}",

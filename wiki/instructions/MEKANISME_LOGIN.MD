@@ -85,12 +85,12 @@ GET /auth/callback/sso?code&state
   │  2. state cocok dan umurnya < 10 mnt → state dihapus dari sesi (sekali pakai)
   │  3. POST /connect/token  (dari server, dengan client_secret)  → access_token
   │  4. GET  /connect/userinfo (Authorization: Bearer)             → id, nip
-  │  5. masuk_dari_sso(sub=id, nip=nip) → login(); sesi ditandai sso_pu_login
+  │  5. masuk_dari_sso(sub=id, nip=nip, klaim=userinfo) → login(); sesi ditandai sso_pu_login
   ▼
 redirect "/" ──► role_redirect ──► beranda sesuai peran aktif
 ```
 
-- **Data yang disimpan:** hanya `id` userinfo (sebagai `User.sso_sub`) dan penanda sesi `sso_pu_login` untuk logout SSO (§5). Access token, refresh token, dan respons userinfo hanya dipakai selama permintaan callback, dan tidak disimpan di sesi, database, maupun log. Field sensitif userinfo (mis. `noktp`, `npwp`) tidak dibaca sama sekali.
+- **Data yang disimpan:** `id` userinfo (sebagai `User.sso_sub`), respons userinfo di tabel `response_sso` (§3.5), dan penanda sesi `sso_pu_login` untuk logout SSO (§5). Access token dan refresh token tidak disimpan di sesi, database, maupun log. Respons userinfo tidak pernah ditulis ke sesi atau log.
 - **ID sesi** dibuat ulang oleh `login()` setelah login berhasil.
 - **Pencocokan state** memakai `hmac.compare_digest`. State hanya berlaku sekali dan selama 10 menit (`sso_pu.UMUR_STATE`).
 - **Batas waktu** permintaan token dan userinfo: `SSO_TIMEOUT` detik.
@@ -101,10 +101,10 @@ Fungsi ini tidak bergantung pada protokol. Stub pengembangan dan adaptor SSO PU 
 
 1. Cari user berdasarkan `sso_sub`. Bila ada, lanjut ke langkah 4.
 2. Bila tidak ada, cari user berdasarkan `profile__nip`. Bila ada, akun lama **ditautkan** (`sso_sub` diisi, `sumber_akun=SSO`) dan password lama tetap berlaku. Bila NIP itu sudah tertaut ke `sso_sub` lain, login ditolak.
-3. Bila belum ada sama sekali, data diambil dari e-HRM dan user baru dibuat dengan peran Pegawai (`buat_user_dari_ehrm`, tanpa password). NIP yang tidak ada di e-HRM, atau e-HRM yang tidak tersedia, membuat login ditolak.
+3. Bila belum ada sama sekali, user baru dibuat dengan peran Pegawai (`buat_user_dari_ehrm`, tanpa password). Datanya dari e-HRM; bila e-HRM belum dikonfigurasi, terganggu, atau tidak memuat NIP tersebut, dari User Info SSO (§3.5). Hanya stub pengembangan (tanpa User Info) yang ditolak dalam keadaan itu.
 4. Akun admin Django (`is_staff` atau `is_superuser`) **ditolak**, dan penautan di langkah 2 dibatalkan. Pedoman menyatakan SSO tidak mencakup login admin/superuser, jadi akun ini tetap masuk dengan username & password. Peran aplikasi (Admin Unor, Admin Biro PAKLN, dan lainnya) bukan admin Django, sehingga tetap boleh masuk lewat SSO.
 5. Akun nonaktif ditolak.
-6. Profil user lama disinkronkan dari e-HRM. Bila e-HRM tidak tersedia, kegagalan sinkron dicatat dan data terakhir tetap dipakai.
+6. Profil user lama diperbarui dari sumber yang sama. Gangguan e-HRM dicatat di Log Sistem. Nilai kosong tidak menimpa data lama, dan kontak yang dikunci tidak diubah.
 7. `login()` dipanggil dengan backend `accounts.sso.SsoBackend`, lalu Log Sistem mencatat *"Login lewat SSO"*.
 
 Pengguna tanpa NIP di userinfo (mis. tenaga pendukung non-ASN) ditolak sebelum langkah 1. Email tidak dipakai untuk mencocokkan akun, sehingga `email: null` tidak menimbulkan masalah.
@@ -125,8 +125,8 @@ Setiap penolakan mengembalikan pengguna ke `/login/` dengan pesan berikut, dan d
 | SSO tidak dapat dihubungi atau melewati `SSO_TIMEOUT` | Server SSO tidak dapat dihubungi. Coba lagi beberapa saat lagi. |
 | Respons bukan JSON, tanpa `access_token` Bearer, atau userinfo tanpa `id` | Respons SSO tidak valid. Coba lagi atau hubungi Admin Biro PAKLN. |
 | Userinfo tanpa NIP | Akun SSO Anda tidak memuat NIP, sehingga tidak dapat masuk lewat SSO. Silakan masuk dengan username dan password, atau hubungi Admin Biro PAKLN. |
-| NIP tidak terdaftar di PASPOR maupun e-HRM | NIP Anda tidak ditemukan di e-HRM. Hubungi Admin Biro PAKLN. |
-| e-HRM tidak tersedia saat membuat akun baru | Data kepegawaian tidak dapat diambil, coba lagi nanti. |
+| NIP tidak terdaftar di PASPOR maupun e-HRM (hanya stub pengembangan) | NIP Anda tidak ditemukan di e-HRM. Hubungi Admin Biro PAKLN. |
+| e-HRM tidak tersedia saat membuat akun baru (hanya stub pengembangan) | Data kepegawaian tidak dapat diambil, coba lagi nanti. |
 | NIP sudah tertaut ke identitas SSO lain | Akun dengan NIP ini sudah tertaut ke identitas SSO lain. Hubungi Admin Biro PAKLN. |
 | Akun admin/superuser | Akun admin tidak dapat masuk lewat SSO. Silakan masuk dengan username dan password. |
 | Akun nonaktif | Akun Anda dinonaktifkan. Hubungi Admin Biro PAKLN. |
@@ -136,6 +136,28 @@ Detail teknis (langkah, kode HTTP, kode error OAuth) ditulis sebagai `WARNING` d
 ### 3.4 Pengujian lokal dengan SSO tiruan
 
 Tahap lokal tidak menghubungi `sso.pu.go.id`. Server SSO tiruan di `tools/sso_tiruan/` meniru keempat endpoint pedoman dengan pegawai fiktif. Cara menjalankannya bersama aplikasi demo ada di [README-nya](../../tools/sso_tiruan/README.md#mencoba-login-dari-paspor). Gunakan database demo SQLite (`settings_demo_lokal`), bukan database MySQL tim.
+
+### 3.5 Data User Info dan sinkron e-HRM
+
+**Tabel `response_sso`** (`accounts.ResponseSso`): satu baris per user, dibuat saat login SSO pertama dan diperbarui pada login berikutnya. Kolom `data` (JSON) memuat semua field User Info, kecuali `password` (hash password e-HRM). Isinya data pribadi (NIK, NPWP, alamat, dan lainnya), sehingga tidak ditampilkan di aplikasi maupun Django Admin. Batasi akses database dan cadangannya.
+
+**Tabel `response_ehrm`** (`clients.ResponseEhrm`): satu baris per NIP, berisi respons API e-HRM (juga tanpa `password`) dan waktu pengambilannya. Berelasi ke user; kosong bila akunnya belum dibuat (pratinjau Pra-daftar). **NIP yang sudah tersimpan tidak diminta lagi ke e-HRM**, termasuk saat login SSO berikutnya. Data diminta ulang hanya lewat tombol **Sinkronkan dengan e-HRM** (Profil), tombol **Sinkron ulang dari e-HRM** dan kembalikan kontak ke data e-HRM (Edit User, Admin Biro PAKLN), atau `manage.py sinkron_ehrm --segarkan`. Bila permintaan ulang gagal, data lama dipertahankan.
+
+**API e-HRM** (`paspor/integrasi/ehrm.py`): `POST EHRM_LOGIN_URL` menghasilkan `session_token` (disimpan di cache 23 jam, login ulang sekali bila ditolak 401), lalu `GET EHRM_PEGAWAI_API_URL/<NIP>` dengan header `X-DreamFactory-Session-Token` dan `X-DreamFactory-Api-Key`. Hanya NIP 18 digit yang diminta, dan respons dengan NIP berbeda ditolak.
+
+**Pemetaan ke akun** (`ehrm.petakan`, sama untuk User Info SSO dan e-HRM):
+
+| Kolom PASPOR | Field User Info |
+|---|---|
+| Nama | `nama`, cadangan `nama_lengkap` |
+| Jabatan | `jabatan_lengkap`, cadangan `jabatan` (juga bila `jabatan_lengkap` lebih dari 150 karakter) |
+| Pangkat/golongan | `deskripsi_gol` |
+| Unit kerja | `nama_unit`, cadangan `unker` |
+| Unit organisasi | nama `unor` yang sama dengan `org_units`, cadangan kode `kdunor` |
+| Email | `email_pu`, cadangan `email` |
+| Nomor HP | `telphp` |
+
+**Sinkron dari Profil:** akun yang tertaut SSO dan memiliki NIP mendapat tombol **Sinkronkan dengan e-HRM**. Tombol nonaktif selama konfigurasi `EHRM_*` belum lengkap. Permintaan diantrekan ke task Celery `accounts.sinkron_ehrm_user` (antrean `default`), jadi `celery-worker` harus berjalan; ini tidak bergantung pada `MAIL_USE_CELERY`. Gangguan e-HRM diulang 3 kali dengan jeda 30 detik. Statusnya ada di `User.ehrm_sinkron_status`; permintaan yang belum selesai setelah 10 menit boleh diulang.
 
 Metode login yang dimiliki sebuah akun ditampilkan sebagai `User.metode_login_display`, misalnya "SSO + Username & Password".
 
@@ -301,6 +323,9 @@ Variabel ini ada di `paspor_project/settings.py` dan dapat diatur lewat `.env`; 
 | `SSO_SCOPES` | `email profile roles offline_access` | Scope permintaan login (contoh di Pedoman Teknis SSO PU v1.0) |
 | `SSO_TIMEOUT` | `10` | Batas waktu (detik) permintaan token & userinfo |
 | `SSO_PKCE` | `False` | Kirim PKCE (`code_challenge`); aktifkan bila didukung SSO PU |
+| `EHRM_LOGIN_URL` / `EHRM_PEGAWAI_API_URL` | — | Alamat login dan data pegawai e-HRM (API Gateway PU) |
+| `EHRM_EMAIL` / `EHRM_PASSWORD` / `EHRM_API_KEY` | — | Kredensial e-HRM, **hanya** lewat environment/`.env` |
+| `EHRM_TIMEOUT` | `10` | Batas waktu (detik) tiap permintaan e-HRM |
 | `DJANGO_BEHIND_HTTPS_PROXY` | `False` | Cookie sesi & CSRF hanya lewat HTTPS (`*_COOKIE_SECURE`) |
 
 Bila `SSO_ENABLED=True`, `manage.py check` memeriksa konfigurasi SSO (`accounts/checks.py`): `accounts.E001` bila ada variabel wajib (`SSO_BASE_URL`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_REDIRECT_URI`, `SSO_POST_LOGOUT_REDIRECT_URI`) yang kosong, `accounts.E002` bila sebuah URL tidak lengkap, dan `accounts.W001` bila memakai `http` selain ke localhost. Pesannya hanya menyebut nama variabel, tidak pernah nilainya. Header COOP juga mengikuti `SSO_ENABLED` (§5).
@@ -315,6 +340,8 @@ python manage.py test accounts.tests.test_sso              # alur inti SSO & stu
 python manage.py test accounts.tests.test_sso_pu           # login & logout SSO PU melawan server SSO tiruan
 python manage.py test accounts.tests.test_sso_tiruan       # perilaku server SSO tiruan
 python manage.py test accounts.tests.test_sso_konfigurasi  # pemeriksaan konfigurasi SSO
+python manage.py test accounts.tests.test_sinkron_mandiri  # User Info SSO, response_sso, sinkron e-HRM dari Profil
+python manage.py test clients                             # API e-HRM & response_ehrm
 python manage.py test accounts.tests.test_peran            # role ganda & peran aktif
 ```
 
@@ -347,3 +374,4 @@ Hal-hal yang belum jelas di Pedoman Teknis SSO PU v1.0, atau yang perlu dipastik
 | 8 | Apakah halaman logout `sso.pu.go.id` mengirim header COOP yang memutus `window.opener`? Ke origin mana `postMessage` dikirim? | Diasumsikan tidak memutus; dikirim ke origin PASPOR |
 | 9 | Apakah `http://localhost` / `http://127.0.0.1` boleh didaftarkan sebagai RedirectUri, dan apakah tersedia server SSO khusus pengujian? | Belum didaftarkan; pengujian memakai server SSO tiruan |
 | 10 | Refresh token disebut berlaku 30 menit, tetapi cara memperbaruinya tidak dijelaskan. Apakah aplikasi wajib memakainya? | Tidak dipakai |
+| 11 | Apakah kode `kdunor` sama dengan kode `00`–`10` di tabel `org_units` PASPOR? | Nama `unor` dicocokkan dulu, `kdunor` sebagai cadangan |

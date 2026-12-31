@@ -27,4 +27,17 @@
   {% if profile %}
     <p class="helptext">Terakhir sinkron e-HRM: {{ user.ehrm_sinkron_at|date:"d M Y H:i"|default:"belum pernah" }}</p>
   {% endif %}
+  {% if bisa_sinkron_ehrm %}
+    {% if sinkron_berjalan %}
+      <p class="helptext">Sinkronisasi e-HRM sedang diproses. <a href="{% url 'profil' %}">Muat ulang</a> untuk melihat hasilnya.</p>
+    {% elif user.ehrm_sinkron_status == "gagal" or user.ehrm_sinkron_status == "antre" %}
+      <p class="helptext">Sinkronisasi e-HRM terakhir gagal. Silakan coba lagi.</p>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="aksi" value="sinkron_ehrm">
+      <button type="submit" class="button is-small"{% if not ehrm_tersedia or sinkron_berjalan %} disabled{% endif %}>⟳ Sinkronkan dengan e-HRM</button>
+    </form>
+    {% if not ehrm_tersedia %}<p class="helptext">Sinkronisasi e-HRM belum tersedia.</p>{% endif %}
+  {% endif %}
 </div>

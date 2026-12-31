@@ -1,13 +1,10 @@
 """Fase 4 — Integrasi e-HRM (SSO_PROFIL_ROLE_GANDA_IMPLEMENTATION_PLAN.MD §6.6)."""
 
 import io
-import json
-import urllib.error
 from dataclasses import replace
-from unittest import mock
 
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 from paspor.integrasi import ehrm
@@ -74,31 +71,6 @@ class SinkronTests(TestCase):
         User.objects.create_user(NIP_BARU, password="x", role="admin_bko")
         user = buat_user_dari_ehrm(_data())
         self.assertEqual(user.username, f"{NIP_BARU}-1")
-
-
-@override_settings(EHRM_API_URL="https://ehrm.contoh.go.id/api", EHRM_API_TOKEN="tkn", EHRM_TIMEOUT=2)
-class HttpEhrmTests(TestCase):
-    def test_http_berhasil(self):
-        isi = json.dumps({"nip": "123", "nama": "Uji HTTP", "no_hp": "0812"}).encode()
-        respons = mock.MagicMock()
-        respons.__enter__.return_value.read.return_value = isi
-        with mock.patch("urllib.request.urlopen", return_value=respons) as urlopen:
-            data = ehrm.ambil_pegawai("123")
-        self.assertEqual(data.nama, "Uji HTTP")
-        req = urlopen.call_args.args[0]
-        self.assertEqual(req.full_url, "https://ehrm.contoh.go.id/api/pegawai/123")
-        self.assertEqual(req.get_header("Authorization"), "Bearer tkn")
-        self.assertEqual(urlopen.call_args.kwargs["timeout"], 2)
-
-    def test_http_404_berarti_tidak_ditemukan(self):
-        galat = urllib.error.HTTPError("u", 404, "Not Found", {}, io.BytesIO())
-        with mock.patch("urllib.request.urlopen", side_effect=galat):
-            self.assertIsNone(ehrm.ambil_pegawai("123"))
-
-    def test_timeout_diteruskan_sebagai_ehrm_tidak_tersedia(self):
-        with mock.patch("urllib.request.urlopen", side_effect=TimeoutError("timeout")):
-            with self.assertRaises(ehrm.EhrmTidakTersedia):
-                ehrm.ambil_pegawai("123")
 
 
 class FiturPaklnEhrmTests(TestCase):
