@@ -273,26 +273,31 @@
       }).then(function (ok) { if (ok) { keluar(form); } });
     });
 
-    // Sesi yang masuk lewat SSO PU juga keluar dari SSO (Pedoman SSO PU): halaman logout SSO
-    // dibuka di popup; setelah pengguna mengonfirmasi, popup mengirim "SSOWindowClose" dan
-    // barulah sesi PASPOR diakhiri. Pesan hanya diterima dari origin SSO dan dari popup ini.
+    // Sesi yang masuk lewat SSO PU juga keluar dari SSO: halaman logout SSO dibuka di popup.
+    // sso.pu.go.id mengirim "LogoutSSO" (Ya) atau "NotLogoutSSO" (Tidak), lalu menutup popup;
+    // "SSOWindowClose" adalah nama pesan di Pedoman SSO PU v1.0. Sesi PASPOR baru diakhiri setelah
+    // pesan logout, yang hanya diterima dari origin SSO. ev.source kosong bila popup sudah tertutup.
     // Popup diblokir -> form dikirim biasa; server mengakhiri sesi lalu mengalihkan jendela
     // ini ke halaman logout SSO. Popup ditutup/Batal -> tetap masuk (logout dibatalkan).
     var dataLogoutSso = (function () {
       var el = document.getElementById('data-logout-sso');
       return el ? JSON.parse(el.textContent) : null;
     })();
+    var terimaLogoutSso = null;
     function keluar(form) {
       if (!dataLogoutSso) { form.submit(); return; }
       var popup = window.open(dataLogoutSso.url, 'paspor_logout_sso', 'popup,width=520,height=640');
       if (!popup) { form.submit(); return; }
-      window.addEventListener('message', function terima(ev) {
-        if (ev.origin !== dataLogoutSso.origin || ev.source !== popup || ev.data !== 'SSOWindowClose') { return; }
-        window.removeEventListener('message', terima);
+      if (terimaLogoutSso) { window.removeEventListener('message', terimaLogoutSso); }
+      terimaLogoutSso = function (ev) {
+        if (ev.origin !== dataLogoutSso.origin || (ev.source && ev.source !== popup)) { return; }
+        if (ev.data !== 'LogoutSSO' && ev.data !== 'SSOWindowClose') { return; }
+        window.removeEventListener('message', terimaLogoutSso);
         if (!popup.closed) { popup.close(); }
         $('<input type="hidden" name="sso_selesai" value="1">').appendTo(form);
         form.submit();
-      });
+      };
+      window.addEventListener('message', terimaLogoutSso);
     }
 
     // Konfirmasi deklaratif: pasang data-confirm="Pesan…" pada <form> atau

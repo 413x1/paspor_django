@@ -250,13 +250,12 @@ class LogoutTests(_ServerBase):
             with self.subTest(uri=uri):
                 self.assertEqual(self.minta("GET", "/connect/logout?" + urlencode({"post_logout_redirect_uri": uri}))[0], 400)
 
-    def test_konfirmasi_menghapus_sesi_dan_mengirim_postmessage_ke_origin_aplikasi(self):
+    def test_konfirmasi_menghapus_sesi_dan_mengirim_postmessage(self):
         self.assertEqual(self.minta("GET", "/connect/logout?" + urlencode({"post_logout_redirect_uri": LOGOUT}))[0], 200)
         status, header, isi = self.minta("POST", "/connect/logout", {"post_logout_redirect_uri": LOGOUT})
         self.assertEqual(status, 200)
         self.assertIn("Max-Age=0", header["Set-Cookie"])
-        self.assertIn("postMessage('SSOWindowClose',asal)", isi)
-        self.assertIn('asal="http://127.0.0.1:8023"', isi)
+        self.assertIn("postMessage('LogoutSSO','*')", isi)
         self.assertIn("location.replace(tujuan)", isi)                          # cadangan bila bukan popup
 
 

@@ -90,6 +90,7 @@ GET /auth/callback/sso?code&state
 redirect "/" ──► role_redirect ──► beranda sesuai peran aktif
 ```
 
+- **Popup:** tombol di `/login/` membuka `/login/sso/?popup=1` di jendela popup. Callback lalu menampilkan `sso_popup_selesai.html`, yang mengirim `berhasil` atau `gagal` ke halaman login lewat `BroadcastChannel("paspor_login_sso")` dan menutup diri. Halaman login berpindah ke beranda, atau dimuat ulang dengan pesan gagal. Bila popup diblokir atau JavaScript mati, login berjalan di jendela yang sama seperti alur di atas.
 - **Data yang disimpan:** `id` userinfo (sebagai `User.sso_sub`), respons userinfo di tabel `response_sso` (§3.5), dan penanda sesi `sso_pu_login` untuk logout SSO (§5). Access token dan refresh token tidak disimpan di sesi, database, maupun log. Respons userinfo tidak pernah ditulis ke sesi atau log.
 - **ID sesi** dibuat ulang oleh `login()` setelah login berhasil.
 - **Pencocokan state** memakai `hmac.compare_digest`. State hanya berlaku sekali dan selama 10 menit (`sso_pu.UMUR_STATE`).
@@ -186,17 +187,17 @@ Metode login yang dimiliki sebuah akun ditampilkan sebagai `User.metode_login_di
 
 `/logout/` (`logout_view`) memanggil `logout()` (sesi dihapus). Log Sistem mencatat "Logout" bila sebelumnya ada user yang login. Tombol **Keluar** di sidebar dan menu profil mengirim form POST ke `/logout/` setelah dialog konfirmasi.
 
-Sesi yang masuk lewat SSO PU (penanda `sso_pu_login`) juga harus keluar dari SSO. Pedoman membuka halaman logout SSO di popup, yang setelah dikonfirmasi mengirim `postMessage("SSOWindowClose")` ke jendela pembuka.
+Sesi yang masuk lewat SSO PU (penanda `sso_pu_login`) juga harus keluar dari SSO. Pedoman membuka halaman logout SSO di popup, yang mengirim `postMessage` ke jendela pembuka lalu menutup diri. Pedoman menyebut pesannya `SSOWindowClose`, tetapi `sso.pu.go.id` (diperiksa 31 Desember 2026) mengirim `LogoutSSO` untuk "Ya" dan `NotLogoutSSO` untuk "Tidak". PASPOR menerima `LogoutSSO` dan `SSOWindowClose`.
 
 | Sesi dan keadaan | Perilaku tombol Keluar |
 |---|---|
 | Login username & password | Sesi berakhir, kembali ke `/login/` |
-| Login SSO, popup terbuka | Popup `SSO_BASE_URL/connect/logout?post_logout_redirect_uri=...` dibuka. Setelah pengguna mengonfirmasi di popup dan pesan `SSOWindowClose` diterima, form dikirim dengan `sso_selesai=1`: sesi berakhir, kembali ke `/login/` |
-| Login SSO, Batal di popup atau popup ditutup | Tidak ada pesan, logout dibatalkan. Pengguna tetap masuk di PASPOR dan SSO |
+| Login SSO, popup terbuka | Popup `SSO_BASE_URL/connect/logout?post_logout_redirect_uri=...` dibuka. Setelah pengguna mengonfirmasi di popup dan pesan `LogoutSSO` diterima, form dikirim dengan `sso_selesai=1`: sesi berakhir, kembali ke `/login/` |
+| Login SSO, "Tidak" di popup atau popup ditutup | Logout dibatalkan. Pengguna tetap masuk di PASPOR dan SSO |
 | Login SSO, popup diblokir atau JavaScript mati | Form dikirim biasa: sesi PASPOR berakhir lebih dulu, lalu jendela dialihkan ke halaman logout SSO. Setelah dikonfirmasi, SSO kembali ke `SSO_POST_LOGOUT_REDIRECT_URI` (`/auth/callback/sso/logout`), yang mengakhiri sesi SSO yang masih tersisa lalu mengarahkan ke `/login/` |
 
 - **Data logout:** `accounts.context_processors.logout_sso` menaruh `{"url", "origin"}` di `<script id="data-logout-sso" type="application/json">` pada `base.html`, hanya untuk sesi SSO.
-- **Pemeriksaan pesan:** pesan diterima hanya bila `event.origin` sama dengan origin `SSO_BASE_URL`, `event.source` adalah popup yang dibuka PASPOR, dan isinya tepat `"SSOWindowClose"`.
+- **Pemeriksaan pesan:** pesan diterima hanya bila `event.origin` sama dengan origin `SSO_BASE_URL`, `event.source` adalah popup yang dibuka PASPOR (atau kosong, karena popup sudah menutup diri), dan isinya `"LogoutSSO"` atau `"SSOWindowClose"`.
 - **COOP:** saat `SSO_ENABLED=True`, header `Cross-Origin-Opener-Policy` menjadi `same-origin-allow-popups` (bawaan Django `same-origin`). Dengan `same-origin`, popup lintas situs terputus dari jendela PASPOR sehingga pesan tidak pernah sampai, dan pengguna tetap login di PASPOR walaupun sudah keluar dari SSO. `same-origin-allow-popups` tetap mengisolasi PASPOR dari jendela yang membukanya.
 - Bila `SSO_ENABLED` dimatikan saat sesi SSO masih aktif, logout hanya mengakhiri sesi PASPOR.
 
@@ -374,7 +375,7 @@ Hal-hal yang belum jelas di Pedoman Teknis SSO PU v1.0, atau yang perlu dipastik
 | 5 | Apa pengenal untuk pegawai non-ASN yang tidak punya NIP? | Ditolak, diminta login dengan username & password |
 | 6 | Format error endpoint token: apakah memakai kode OAuth standar (`invalid_grant`, `invalid_client`)? | Diasumsikan standar |
 | 7 | Bila halaman logout dibuka tanpa popup, apakah SSO kembali ke `post_logout_redirect_uri`? | Dipakai saat popup diblokir |
-| 8 | Apakah halaman logout `sso.pu.go.id` mengirim header COOP yang memutus `window.opener`? Ke origin mana `postMessage` dikirim? | Diasumsikan tidak memutus; dikirim ke origin PASPOR |
+| 8 | Apakah halaman logout `sso.pu.go.id` mengirim header COOP yang memutus `window.opener`? Ke origin mana `postMessage` dikirim? | Terjawab (31 Desember 2026): tanpa header COOP; dikirim ke semua origin (`*`) |
 | 9 | Apakah `http://localhost` / `http://127.0.0.1` boleh didaftarkan sebagai RedirectUri, dan apakah tersedia server SSO khusus pengujian? | Belum didaftarkan; pengujian memakai server SSO tiruan |
 | 10 | Refresh token disebut berlaku 30 menit, tetapi cara memperbaruinya tidak dijelaskan. Apakah aplikasi wajib memakainya? | Tidak dipakai |
 | 11 | Apakah kode `kdunor` sama dengan kode `00`–`10` di tabel `org_units` PASPOR? | Nama `unor` dicocokkan dulu, `kdunor` sebagai cadangan |

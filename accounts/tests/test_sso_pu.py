@@ -210,6 +210,36 @@ class LoginBerhasilTests(_SsoPuBase):
         self.assertNotIn(sso_pu.SESI_LOGIN_SSO_PU, self.client.session)
 
 
+class LoginPopupTests(_SsoPuBase):
+    def mulai(self):
+        resp = self.client.get(reverse("sso_login"), {"popup": "1"})
+        return dict(parse_qsl(urlsplit(resp["Location"]).query))
+
+    def assertPopup(self, resp, hasil):
+        self.assertTemplateUsed(resp, "registration/sso_popup_selesai.html")
+        self.assertContains(resp, f'data-hasil="{hasil}"')
+        self.assertEqual(resp["Cross-Origin-Opener-Policy"], "unsafe-none")
+
+    def test_berhasil_memberi_tahu_halaman_login(self):
+        resp, _ = self.login_sso("99901")
+        self.assertPopup(resp, "berhasil")
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.dewi.pk)
+
+    def test_gagal_pesannya_tampil_di_halaman_login(self):
+        self.mulai()
+        self.assertPopup(self.callback({"error": "access_denied"}), "gagal")
+        self.assertContains(self.client.get(reverse("login")), sso_pu.PESAN_DIBATALKAN)
+
+    def test_sudah_login_langsung_selesai(self):
+        self.client.force_login(self.dewi)
+        self.assertPopup(self.client.get(reverse("sso_login"), {"popup": "1"}), "berhasil")
+
+    def test_popup_hanya_untuk_sso_pu(self):
+        self.assertContains(self.client.get(reverse("login")), "data-sso-popup class")
+        with override_settings(SSO_ENABLED=False, DEBUG=True):
+            self.assertNotContains(self.client.get(reverse("login")), "data-sso-popup class")
+
+
 class LoginDitolakTests(_SsoPuBase):
     def test_tanpa_nip_ditolak_dan_tidak_dibuatkan_akun(self):
         jumlah = User.objects.count()

@@ -52,10 +52,9 @@ class PembatasLoginMiddleware:
             sisa = pembatas_login.sisa_blokir(request, request.POST.get("username", ""))
             if sisa:
                 from django.shortcuts import render
-                from .views import sso_tersedia
-                resp = render(request, "registration/login.html", {
-                    "error": pembatas_login.pesan_blokir(sisa), "sso_tersedia": sso_tersedia(),
-                }, status=429)
+                from .views import konteks_login
+                resp = render(request, "registration/login.html",
+                              konteks_login(pembatas_login.pesan_blokir(sisa)), status=429)
                 resp["Retry-After"] = str(sisa)
                 return resp
         return self.get_response(request)

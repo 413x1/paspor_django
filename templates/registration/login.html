@@ -22,7 +22,7 @@
       {% endfor %}
 
       {% if sso_tersedia %}
-        <a href="{% url 'sso_login' %}" class="button is-primary is-fullwidth">Masuk dengan SSO</a>
+        <a href="{% url 'sso_login' %}"{% if sso_popup %} data-sso-popup{% endif %} class="button is-primary is-fullwidth">Masuk dengan SSO</a>
         <div class="login-divider"><span>atau</span></div>
       {% endif %}
 
@@ -58,6 +58,27 @@
 
   <script src="{% static 'vendors/JQuery/jquery-4.0.0.min.js' %}"></script>
   <script>
+    // Login SSO di popup. Halaman akhir popup (sso_popup_selesai.html) mengirim hasilnya lewat
+    // BroadcastChannel, lalu halaman ini berpindah ke dasbor atau menampilkan pesan gagal.
+    // Popup diblokir atau browser tanpa BroadcastChannel -> tautan dibuka biasa di jendela ini.
+    $(function () {
+      var tautan = document.querySelector('[data-sso-popup]');
+      if (!tautan || !window.BroadcastChannel) { return; }
+      new BroadcastChannel('paspor_login_sso').onmessage = function (ev) {
+        if (ev.data === 'berhasil') { location.replace("{% url 'home' %}"); }
+        if (ev.data === 'gagal') { location.replace("{% url 'login' %}"); }
+      };
+      tautan.addEventListener('click', function (e) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) { return; }
+        var lebar = 600, tinggi = 700;
+        var kiri = Math.max(0, window.screenX + (window.outerWidth - lebar) / 2);
+        var atas = Math.max(0, window.screenY + (window.outerHeight - tinggi) / 2);
+        var popup = window.open(tautan.href + '?popup=1', 'paspor_login_sso',
+          'popup,width=' + lebar + ',height=' + tinggi + ',left=' + Math.round(kiri) + ',top=' + Math.round(atas));
+        if (popup) { e.preventDefault(); popup.focus(); }
+      });
+    });
+
     $(function () {
       // Tombol mata pada kolom password: lihat atau sembunyikan isian. Dipasang lewat atribut data-toggle-password.
       function atur($tombol, tampil) {

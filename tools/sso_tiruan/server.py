@@ -6,7 +6,7 @@ Meniru empat endpoint Pedoman Teknis SSO PU v1.0 dengan path yang sama:
     GET  /connect/authorize   pilih pegawai fiktif, lalu redirect ke redirect_uri?code=...&state=...
     POST /connect/token       tukar code (sekali pakai, berlaku 60 detik) menjadi access_token
     GET  /connect/userinfo    profil pegawai fiktif (header Authorization: Bearer <access_token>)
-    GET  /connect/logout      konfirmasi keluar, lalu postMessage("SSOWindowClose") ke jendela pembuka
+    GET  /connect/logout      konfirmasi keluar, lalu postMessage("LogoutSSO") ke jendela pembuka (seperti sso.pu.go.id)
 
 HANYA untuk localhost dan data fiktif (pegawai_fiktif.json). Bukan server SSO sungguhan dan tidak
 pernah menghubungi sso.pu.go.id. Hanya memakai pustaka standar Python.
@@ -475,7 +475,7 @@ class Penangan(BaseHTTPRequestHandler):
             "<form method='post' action='/connect/logout'>"
             f"<input type='hidden' name='post_logout_redirect_uri' value='{e(uri)}'>"
             "<button class='tombol utama'>Keluar</button> "
-            "<button type='button' class='tombol' onclick='window.opener ? window.close() : history.back()'>Batal</button>"
+            "<button type='button' class='tombol' onclick='if(window.opener){window.opener.postMessage(\"NotLogoutSSO\",\"*\");window.close();}else{history.back();}'>Batal</button>"
             "</form>"
         )))
 
@@ -488,10 +488,9 @@ class Penangan(BaseHTTPRequestHandler):
         if sesi_id:
             with self.simpan.kunci:
                 self.simpan.sesi.pop(sesi_id, None)
-        asal = "{0.scheme}://{0.netloc}".format(urlsplit(uri))
         skrip = (
-            f"var tujuan={json_untuk_script(uri)},asal={json_untuk_script(asal)};"
-            "if(window.opener&&!window.opener.closed){window.opener.postMessage('SSOWindowClose',asal);window.close();}"
+            f"var tujuan={json_untuk_script(uri)};"
+            "if(window.opener&&!window.opener.closed){window.opener.postMessage('LogoutSSO','*');window.close();}"
             "else{location.replace(tujuan);}"
         )
         hapus = f"{COOKIE_SESI}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
