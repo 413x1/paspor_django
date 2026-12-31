@@ -15,7 +15,7 @@ untuk menguji login SSO PASPOR di komputer sendiri.
 | `GET /connect/authorize` | Memeriksa `client_id`, `redirect_uri` (harus sama persis dengan yang terdaftar), dan `response_type=code`, lalu menampilkan pilihan pegawai fiktif. Setelah dipilih, browser diarahkan ke `redirect_uri?code=...&state=...`. Tombol **Batal** mengembalikan `error=access_denied`. |
 | `POST /connect/token` | Form `application/x-www-form-urlencoded`: `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`, `client_secret` (atau HTTP Basic). `code` hanya bisa ditukar **sekali** dan berlaku **60 detik**. Respons: `access_token`, `token_type` (`Bearer`), `expires_in` (3600), `scope`, `refresh_token`. |
 | `GET` atau `POST /connect/userinfo` | Header `Authorization: Bearer <access_token>`. Respons JSON datar seperti di pedoman, **termasuk field sensitif palsu** (`noktp`, `npwp`, `agama`, `scan_ktp`, `password`) yang nilainya diawali `FIKTIF-`. Aplikasi tidak boleh menyimpan atau mencatat field ini. |
-| `GET /connect/logout?post_logout_redirect_uri=...` | URI harus sama dengan yang terdaftar. Setelah konfirmasi, sesi SSO tiruan dihapus. Bila dibuka sebagai popup, halaman mengirim `postMessage("SSOWindowClose")` ke jendela pembuka lalu menutup diri. Bila dibuka biasa, browser diarahkan ke URI tersebut. |
+| `GET /connect/logout?post_logout_redirect_uri=...` | URI harus sama dengan yang terdaftar. Setelah konfirmasi, sesi SSO tiruan dihapus. Bila dibuka sebagai popup, halaman mengirim `postMessage("LogoutSSO")` ke jendela pembuka lalu menutup diri. Bila dibuka biasa, browser diarahkan ke URI tersebut. |
 | `GET /` | Halaman status: klien terdaftar, sesi SSO di browser ini, dan daftar pegawai fiktif. |
 
 Galat `client_id` atau `redirect_uri` ditampilkan di halaman SSO tiruan dan tidak dikirim ke aplikasi, sesuai RFC 6749 §4.1.2.1.
@@ -73,7 +73,7 @@ Pakai database demo SQLite (`settings_demo_lokal`), jangan database MySQL tim. D
 SSO_ENABLED=True DJANGO_SETTINGS_MODULE=settings_demo_lokal ./venv/Scripts/python.exe manage.py runserver 127.0.0.1:8023
 ```
 
-Buka `http://127.0.0.1:8023/login/`, klik **Masuk dengan SSO**, lalu pilih pegawai fiktif. Login pertama menautkan akun lewat NIP (`pegawai.setjen1` dan `setjen2` menjadi akun SSO), dan memilih Citra membuat akun baru. Kedua perubahan itu tersimpan di database demo.
+Buka `http://127.0.0.1:8023/login/`, klik **Masuk dengan SSO**, lalu pilih pegawai fiktif di popup. Popup tertutup dan halaman login berpindah ke dasbor. Login pertama menautkan akun lewat NIP (`pegawai.setjen1` dan `setjen2` menjadi akun SSO), dan memilih Citra membuat akun baru. Kedua perubahan itu tersimpan di database demo.
 
 Untuk keluar, klik **Keluar** di PASPOR. Halaman logout SSO terbuka di popup; setelah Anda mengonfirmasi di sana, popup tertutup dan sesi PASPOR berakhir. Bila popup diblokir browser, sesi PASPOR diakhiri lebih dulu, lalu jendela yang sama dialihkan ke halaman logout SSO.
 

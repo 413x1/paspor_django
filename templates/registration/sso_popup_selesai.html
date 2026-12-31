@@ -1,0 +1,28 @@
+{% load static %}<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login SSO — PASPOR</title>
+  <link rel="stylesheet" href="{% static 'vendors/bulma/css/versions/bulma-no-dark-mode.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261125d">
+</head>
+{# Akhir login SSO di popup: beri tahu halaman login (registration/login.html), lalu tutup jendela ini. Isinya hanya terlihat bila browser menolak menutup jendela. #}
+<body data-hasil="{% if berhasil %}berhasil{% else %}gagal{% endif %}">
+  <div class="login-wrap">
+    <div class="login-card">
+      <h2>{% if berhasil %}Login berhasil{% else %}Login SSO gagal{% endif %}</h2>
+      <p class="helptext">Anda dapat menutup jendela ini.</p>
+      <a class="button is-primary is-fullwidth" href="{% if berhasil %}{% url 'home' %}{% else %}{% url 'login' %}{% endif %}">{% if berhasil %}Lanjut ke PASPOR{% else %}Kembali ke halaman login{% endif %}</a>
+    </div>
+  </div>
+  <script>
+    // BroadcastChannel hanya menjangkau halaman PASPOR sendiri, dan tetap sampai walaupun halaman
+    // login pihak ketiga memutus window.opener.
+    if (window.BroadcastChannel) {
+      new BroadcastChannel('paspor_login_sso').postMessage(document.body.dataset.hasil);
+      setTimeout(function () { window.close(); }, 100);
+    }
+  </script>
+</body>
+</html>

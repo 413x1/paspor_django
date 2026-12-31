@@ -269,7 +269,7 @@ SSO_POST_LOGOUT_REDIRECT_URI = env("SSO_POST_LOGOUT_REDIRECT_URI", "")
 SSO_SCOPES = env("SSO_SCOPES", "email profile roles offline_access")
 SSO_TIMEOUT = int(env("SSO_TIMEOUT", "10"))                    # detik, untuk token & userinfo
 SSO_PKCE = env("SSO_PKCE", "False") == "True"                  # aktifkan bila didukung SSO PU
-# Logout SSO dibuka di popup yang mengirim postMessage("SSOWindowClose") ke jendela PASPOR.
+# Logout SSO dibuka di popup yang mengirim postMessage("LogoutSSO") ke jendela PASPOR.
 # COOP bawaan Django ("same-origin") memutus hubungan popup lintas situs dengan pembukanya,
 # sehingga pesan itu tidak pernah sampai. "same-origin-allow-popups" tetap mengisolasi PASPOR
 # dari jendela yang membukanya, tetapi mengizinkan popup yang dibuka PASPOR.

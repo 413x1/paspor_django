@@ -31,7 +31,7 @@ from .sso import SsoGagal, masuk_dari_sso
 
 logger = logging.getLogger(__name__)
 
-SESI_STATE = "sso_pu_state"        # {"state", "dibuat", "verifier"}; dihapus saat callback
+SESI_STATE = "sso_pu_state"        # {"state", "dibuat", "verifier", "popup"}; dihapus saat callback
 SESI_LOGIN_SSO_PU = "sso_pu_login"  # True bila sesi ini masuk lewat SSO PU (dipakai logout SSO)
 UMUR_STATE = 600                    # detik: batas waktu dari klik "Masuk dengan SSO" sampai callback
 BATAS_RESPONS = 1024 * 1024
@@ -57,7 +57,7 @@ def logout_sso(request):
     """Data logout SSO untuk sesi yang masuk lewat SSO PU, selain itu None.
 
     `url`   : /connect/logout?post_logout_redirect_uri=... (dibuka di popup, atau dialihkan langsung)
-    `origin`: asal server SSO; pesan "SSOWindowClose" hanya diterima dari asal ini.
+    `origin`: asal server SSO; pesan hasil logout ("LogoutSSO") hanya diterima dari asal ini.
     """
     if not (settings.SSO_ENABLED and request.session.get(SESI_LOGIN_SSO_PU)):
         return None
@@ -73,10 +73,16 @@ def _challenge(verifier):
 # --------------------------------------------------------------------------- langkah 1: authorize
 
 
-def mulai(request):
+def lewat_popup(request):
+    """True bila login yang sedang berjalan dimulai di popup."""
+    data = request.session.get(SESI_STATE)
+    return isinstance(data, dict) and data.get("popup") is True
+
+
+def mulai(request, *, popup=False):
     """URL halaman login SSO. `state` (dan `code_verifier` bila SSO_PKCE) disimpan di sesi."""
     state = secrets.token_urlsafe(32)
-    data = {"state": state, "dibuat": time.time(), "verifier": ""}
+    data = {"state": state, "dibuat": time.time(), "verifier": "", "popup": popup}
     parameter = {
         "client_id": settings.SSO_CLIENT_ID,
         "redirect_uri": settings.SSO_REDIRECT_URI,

@@ -23,6 +23,11 @@ def sso_tersedia():
     return settings.SSO_ENABLED or settings.DEBUG
 
 
+def konteks_login(error=None):
+    """Konteks `registration/login.html`. Popup hanya untuk SSO PU, bukan stub."""
+    return {"error": error, "sso_tersedia": sso_tersedia(), "sso_popup": settings.SSO_ENABLED}
+
+
 def login_view(request):
     """Halaman login tunggal untuk seluruh role. Setelah berhasil login,
     pengguna diarahkan otomatis ke beranda/dasbor sesuai peran aktif oleh
@@ -48,15 +53,14 @@ def login_view(request):
         sisa = pembatas_login.sisa_blokir(request, username)
         if sisa:
             error = pembatas_login.pesan_blokir(sisa)
-            return render(request, "registration/login.html",
-                          {"error": error, "sso_tersedia": sso_tersedia()}, status=429)
+            return render(request, "registration/login.html", konteks_login(error), status=429)
 
-    return render(request, "registration/login.html", {"error": error, "sso_tersedia": sso_tersedia()})
+    return render(request, "registration/login.html", konteks_login(error))
 
 
 def logout_view(request):
     """Akhiri sesi aplikasi. Sesi yang masuk lewat SSO PU juga perlu keluar dari SSO:
-    - lewat popup (base.html): popup logout SSO mengirim "SSOWindowClose", lalu form ini dikirim
+    - lewat popup (base.html): popup logout SSO mengirim "LogoutSSO", lalu form ini dikirim
       dengan `sso_selesai=1` sehingga cukup kembali ke halaman login;
     - tanpa JavaScript atau popup diblokir: setelah sesi lokal berakhir, jendela ini dialihkan ke
       halaman logout SSO, yang lalu kembali ke SSO_POST_LOGOUT_REDIRECT_URI."""
@@ -67,16 +71,29 @@ def logout_view(request):
     return redirect("login")
 
 
+def _akhiri_login_sso(request, popup, berhasil):
+    """Tujuan akhir login SSO. Di popup: halaman kecil yang memberi tahu halaman login lalu menutup
+    diri; halaman login itulah yang berpindah ke dasbor (atau menampilkan pesan gagal)."""
+    if not popup:
+        return redirect("home" if berhasil else "login")
+    respons = render(request, "registration/sso_popup_selesai.html", {"berhasil": berhasil})
+    # COOP yang berbeda dari halaman SSO memutus popup dari pembukanya, sehingga browser dapat
+    # menolak window.close(). Halaman ini tidak memuat data apa pun.
+    respons["Cross-Origin-Opener-Policy"] = "unsafe-none"
+    return respons
+
+
 def sso_login(request):
     """`/login/sso/` — mengarahkan ke halaman login SSO PU (`accounts.sso_pu`), atau stub
-    pilih-NIP saat `DEBUG=True` dan `SSO_ENABLED=False`."""
+    pilih-NIP saat `DEBUG=True` dan `SSO_ENABLED=False`. `?popup=1` = dibuka di popup."""
     if settings.SSO_ENABLED:
+        popup = request.GET.get("popup") == "1"
         if request.user.is_authenticated:
-            return redirect("home")
+            return _akhiri_login_sso(request, popup, berhasil=True)
         if any(not getattr(settings, nama, "") for nama in checks.WAJIB):
             messages.error(request, "Login SSO belum dikonfigurasi. Silakan masuk dengan username & password.")
-            return redirect("login")
-        return redirect(sso_pu.mulai(request))
+            return _akhiri_login_sso(request, popup, berhasil=False)
+        return redirect(sso_pu.mulai(request, popup=popup))
     if not settings.DEBUG:
         raise Http404
     return sso_stub(request)
@@ -87,6 +104,7 @@ def sso_callback(request):
     di halaman login dan dicatat di Log Sistem (tanpa token maupun isi respons SSO)."""
     if not settings.SSO_ENABLED:
         raise Http404
+    popup = sso_pu.lewat_popup(request)  # dibaca sebelum selesaikan() menghapus state
     try:
         sso_pu.selesaikan(request)
     except sso.SsoGagal as exc:
@@ -96,8 +114,8 @@ def sso_callback(request):
                 status=ActivityLog.Status.GAGAL,
             )
         messages.error(request, str(exc))
-        return redirect("login")
-    return redirect("home")
+        return _akhiri_login_sso(request, popup, berhasil=False)
+    return _akhiri_login_sso(request, popup, berhasil=True)
 
 
 def sso_logout_callback(request):
